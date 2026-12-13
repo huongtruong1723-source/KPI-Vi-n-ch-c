@@ -481,6 +481,228 @@ function isTeamLeaderUser(user) {
   return user.position === 'TT';
 }
 
+// ============================================================================
+// HÀM HỖ TRỢ NHẬP DANH SÁCH VIÊN CHỨC TỪ EXCEL / CSV
+// ============================================================================
+
+function mapPositionFromText(rawPos = '') {
+  const norm = removeAccents(String(rawPos).trim());
+  if ((norm.includes('pho') && norm.includes('hieu truong')) || norm === 'pht') {
+    return { group: 'QUAN_LY', position: 'PHT', role: 'MANAGER' };
+  }
+  if (norm.includes('hieu truong') || norm === 'ht') {
+    return { group: 'QUAN_LY', position: 'HT', role: 'MANAGER' };
+  }
+  if (norm.includes('to pho') || norm === 'tpcm' || norm === 'tp') {
+    return { group: 'QUAN_LY', position: 'TPCM', role: 'MANAGER' };
+  }
+  if (norm.includes('to truong') || norm === 'tt') {
+    return { group: 'QUAN_LY', position: 'TT', role: 'MANAGER' };
+  }
+  if (norm.includes('thcs') || norm.includes('trung hoc co so')) {
+    return { group: 'CHUYEN_MON', position: 'GVTHCS', role: 'STAFF' };
+  }
+  if (norm.includes('thu vien')) {
+    return { group: 'CHUYEN_MON', position: 'Thư viện', role: 'STAFF' };
+  }
+  if (norm.includes('ke toan')) {
+    return { group: 'HO_TRO', position: 'Kế toán', role: 'STAFF' };
+  }
+  if (norm.includes('van thu') || norm.includes('thu quy')) {
+    return { group: 'HO_TRO', position: 'Văn thư – Thủ quỹ', role: 'STAFF' };
+  }
+  if (norm.includes('y te')) {
+    return { group: 'HO_TRO', position: 'Y tế học đường', role: 'STAFF' };
+  }
+  if (norm.includes('thiet bi') || norm.includes('thi nghiem')) {
+    return { group: 'HO_TRO', position: 'Thí nghiệm – Thiết bị', role: 'STAFF' };
+  }
+  if (norm.includes('tu van')) {
+    return { group: 'HO_TRO', position: 'Tư vấn học sinh', role: 'STAFF' };
+  }
+  return { group: 'CHUYEN_MON', position: 'GVTH', role: 'STAFF' };
+}
+
+function mapTeamFromText(rawTeam = '', position = '', group = '') {
+  const clean = String(rawTeam).trim();
+  const norm = removeAccents(clean);
+  if (clean) {
+    if (norm.includes('giam hieu') || norm === 'bgh') return 'Ban Giám hiệu';
+    if (norm.includes('khoi 1') || norm === 'to 1') return 'Tổ khối 1';
+    if (norm.includes('2-3') || norm.includes('2, 3') || norm.includes('2 3')) return 'Tổ khối 2-3';
+    if (norm.includes('4-5') || norm.includes('4, 5') || norm.includes('4 5')) return 'Tổ khối 4-5';
+    if (norm.includes('gvbm') || norm.includes('bo mon')) return 'Tổ GVBM Tiểu học';
+    if (norm.includes('thcs')) return 'Tổ chuyên THCS';
+    if (norm.includes('van phong') || norm.includes('hanh chinh')) return 'Tổ Văn phòng';
+    return clean;
+  }
+  if (position === 'HT' || position === 'PHT') return 'Ban Giám hiệu';
+  if (group === 'HO_TRO') return 'Tổ Văn phòng';
+  if (position === 'GVTHCS') return 'Tổ chuyên THCS';
+  return 'Tổ khối 1';
+}
+
+function getPositionSuffix(position) {
+  const map = {
+    HT: 'ht',
+    PHT: 'pht',
+    TT: 'tt',
+    TPCM: 'tpcm',
+    GVTH: 'gv',
+    GVTHCS: 'gv',
+    'Thư viện': 'tv',
+    'Tư vấn học sinh': 'tvh',
+    'Thí nghiệm – Thiết bị': 'tb',
+    'Y tế học đường': 'yt',
+    'Kế toán': 'kt',
+    'Văn thư – Thủ quỹ': 'vt',
+  };
+  return map[position] || 'vc';
+}
+
+function generateUniqueUsername(fullName, position, usedSet) {
+  const parts = removeAccents(fullName)
+    .replace(/[^a-z0-9\s]/g, ' ')
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean);
+  const lastName = parts.length > 0 ? parts[parts.length - 1] : 'user';
+  const suffix = getPositionSuffix(position);
+  let base = `${lastName}.${suffix}`;
+  if (!usedSet.has(base)) {
+    usedSet.add(base);
+    return base;
+  }
+  // Nếu trùng, ghép chữ cái đầu của họ + tên đệm
+  const initials = parts
+    .slice(0, -1)
+    .map((p) => p[0])
+    .join('');
+  if (initials) {
+    const alt = `${lastName}.${initials}`;
+    if (!usedSet.has(alt)) {
+      usedSet.add(alt);
+      return alt;
+    }
+  }
+  let idx = 2;
+  while (usedSet.has(`${base}${idx}`)) idx += 1;
+  const finalName = `${base}${idx}`;
+  usedSet.add(finalName);
+  return finalName;
+}
+
+function parseBulkStaffText(rawText, existingUsernames = []) {
+  const lines = rawText
+    .split(/\r?\n/)
+    .map((l) => l.trim())
+    .filter(Boolean);
+
+  const usedSet = new Set(existingUsernames.map((u) => u.toLowerCase()));
+  const parsed = [];
+
+  for (const line of lines) {
+    // Ưu tiên tách bằng Tab (khi copy từ Excel), sau đó đến dấu ; hoặc ,
+    let cols = line.includes('\t')
+      ? line.split('\t')
+      : line.includes(';')
+      ? line.split(';')
+      : line.split(',');
+
+    cols = cols.map((c) => c.trim().replace(/^"|"$/g, ''));
+    if (cols.length === 0) continue;
+
+    // Bỏ qua dòng tiêu đề (STT, Họ và tên, Họ tên...)
+    const joinedNorm = removeAccents(cols.slice(0, 3).join(' '));
+    if (
+      joinedNorm.includes('ho va ten') ||
+      joinedNorm.includes('ho ten') ||
+      joinedNorm.includes('chuc vu') ||
+      joinedNorm.includes('vi tri viec lam')
+    ) {
+      continue;
+    }
+
+    // Nếu cột đầu tiên là STT (chỉ chứa số) thì bỏ cột STT
+    if (/^\d+\.?$/.test(cols[0]) && cols.length >= 2) {
+      cols = cols.slice(1);
+    }
+
+    const name = (cols[0] || '').trim();
+    if (!name || name.length < 2) continue;
+
+    const rawPos = cols[1] || '';
+    const rawTeam = cols[2] || '';
+    const rawPhone = cols[3] || '';
+
+    const mapped = mapPositionFromText(rawPos);
+    const team = mapTeamFromText(rawTeam, mapped.position, mapped.group);
+    const normName = removeAccents(name);
+
+    let role = mapped.role;
+    let position = mapped.position;
+    let group = mapped.group;
+    let username = '';
+
+    if (normName === 'huynh tri dung') {
+      role = 'SUPER_ADMIN';
+      position = 'HT';
+      group = 'QUAN_LY';
+      username = 'dung.ht';
+      usedSet.add('dung.ht');
+    } else if (normName === 'nguyen van truong') {
+      role = 'ADMIN';
+      username = 'truong.tk';
+      usedSet.add('truong.tk');
+    } else {
+      username = generateUniqueUsername(name, position, usedSet);
+    }
+
+    parsed.push({
+      tempId: `imp-${Date.now()}-${parsed.length}`,
+      name,
+      position,
+      group,
+      team,
+      phone: rawPhone,
+      username,
+      password: '123456',
+      role,
+    });
+  }
+
+  return parsed;
+}
+
+function exportStaffCredentialsCsv(staffList) {
+  const headers = ['STT', 'Họ và tên', 'Chức vụ / Vị trí', 'Nhóm vị trí', 'Tổ chuyên môn / Bộ phận', 'Số điện thoại', 'Tên đăng nhập', 'Mật khẩu'];
+  const rows = staffList.map((s, idx) => [
+    idx + 1,
+    s.name,
+    `${s.position} (${POSITION_FULL_NAMES[s.position] || s.position})`,
+    JOB_GROUPS[s.group]?.label || '',
+    s.team || '',
+    s.phone || '',
+    s.username,
+    s.password,
+  ]);
+  const csvContent =
+    '\ufeff' +
+    [headers, ...rows]
+      .map((r) => r.map((cell) => `"${String(cell).replace(/"/g, '""')}"`).join(','))
+      .join('\n');
+
+  const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `DanhSachTaiKhoan_VG2_2027.csv`;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+}
+
 // Tạo nội dung HTML chuẩn Microsoft Word (.doc)
 function buildWordHtml({ person, period, tasks, signedInfo }) {
   const periodObj = PERIODS.find((p) => p.id === period);
@@ -925,12 +1147,15 @@ export default function App() {
   const [teamLeaderSignTarget, setTeamLeaderSignTarget] = useState(null); // { person, period }
   const [showRegConfigModal, setShowRegConfigModal] = useState(false);
   const [staffModalState, setStaffModalState] = useState(null); // { mode: 'ADD' | 'EDIT', member?: obj }
+  const [showBulkImportModal, setShowBulkImportModal] = useState(false);
   const [deleteConfirm, setDeleteConfirm] = useState(null); // { type: 'TASK' | 'STAFF', id, label }
 
-  // Tra cứu cá nhân
+  // Tra cứu cá nhân & lọc nhân sự
   const [lookupQuery, setLookupQuery] = useState('');
   const [lookupTeamFilter, setLookupTeamFilter] = useState('ALL');
   const [selectedLookupId, setSelectedLookupId] = useState('');
+  const [staffSearch, setStaffSearch] = useState('');
+  const [staffTeamFilter, setStaffTeamFilter] = useState('ALL');
 
   // Form đăng ký trực tiếp trong tab "Đăng ký nhiệm vụ"
   const [quickRegForm, setQuickRegForm] = useState({
@@ -1005,6 +1230,28 @@ export default function App() {
     if (!currentUser || !currentUser.team) return [];
     return staff.filter((s) => s.team === currentUser.team && s.id !== currentUser.id);
   }, [staff, currentUser]);
+
+  const allTeams = useMemo(() => {
+    const set = new Set(TEAMS);
+    staff.forEach((s) => {
+      if (s.team && s.team.trim()) set.add(s.team.trim());
+    });
+    return Array.from(set);
+  }, [staff]);
+
+  const filteredStaffAdmin = useMemo(() => {
+    const q = removeAccents(staffSearch.trim());
+    return staff.filter((s) => {
+      if (staffTeamFilter !== 'ALL' && s.team !== staffTeamFilter) return false;
+      if (!q) return true;
+      return (
+        removeAccents(s.name).includes(q) ||
+        removeAccents(s.position).includes(q) ||
+        removeAccents(s.team || '').includes(q) ||
+        removeAccents(s.username).includes(q)
+      );
+    });
+  }, [staff, staffSearch, staffTeamFilter]);
 
   const filteredLookupStaff = useMemo(() => {
     const q = removeAccents(lookupQuery.trim());
@@ -1215,6 +1462,95 @@ export default function App() {
       showToast(`Đã thêm thành viên ${newMember.name} vào ${newMember.team}!`);
     }
     setStaffModalState(null);
+  };
+
+  const handleBulkImportStaff = (rows, mode) => {
+    if (!rows || rows.length === 0) return;
+    if (mode === 'REPLACE') {
+      const existingSuper = staff.find((s) => s.role === 'SUPER_ADMIN');
+      const existingAdmin = staff.find((s) => s.role === 'ADMIN');
+      const usedUsernames = new Set();
+
+      const nextStaff = rows.map((r, idx) => {
+        const normName = removeAccents(r.name);
+        let id = `st-imp-${Date.now()}-${idx}`;
+        let role = r.role;
+        let username = (r.username || '').trim().toLowerCase();
+
+        if (normName === 'huynh tri dung' && existingSuper) {
+          id = existingSuper.id;
+          role = 'SUPER_ADMIN';
+        } else if (normName === 'nguyen van truong' && existingAdmin) {
+          id = existingAdmin.id;
+          role = 'ADMIN';
+        }
+
+        if (!username || usedUsernames.has(username)) {
+          username = generateUniqueUsername(r.name, r.position, usedUsernames);
+        } else {
+          usedUsernames.add(username);
+        }
+
+        return {
+          id,
+          name: r.name.trim(),
+          username,
+          password: (r.password || '123456').trim(),
+          role,
+          group: r.group,
+          position: r.position,
+          team: r.team || 'Tổ khối 1',
+          phone: (r.phone || '').trim(),
+        };
+      });
+
+      // Luôn đảm bảo không mất tài khoản Quản trị đang đăng nhập
+      if (existingSuper && !nextStaff.some((s) => s.id === existingSuper.id)) {
+        nextStaff.unshift(existingSuper);
+      }
+      if (existingAdmin && !nextStaff.some((s) => s.id === existingAdmin.id)) {
+        nextStaff.splice(1, 0, existingAdmin);
+      }
+
+      setStaff(nextStaff);
+      setShowBulkImportModal(false);
+      showToast(`Đã cập nhật danh sách mới gồm ${nextStaff.length} viên chức!`);
+    } else {
+      const existingNames = new Set(staff.map((s) => removeAccents(s.name)));
+      const usedUsernames = new Set(staff.map((s) => s.username.toLowerCase()));
+      const additions = [];
+
+      rows.forEach((r, idx) => {
+        if (existingNames.has(removeAccents(r.name))) return;
+        existingNames.add(removeAccents(r.name));
+        let username = (r.username || '').trim().toLowerCase();
+        if (!username || usedUsernames.has(username)) {
+          username = generateUniqueUsername(r.name, r.position, usedUsernames);
+        } else {
+          usedUsernames.add(username);
+        }
+        additions.push({
+          id: `st-imp-${Date.now()}-${idx}`,
+          name: r.name.trim(),
+          username,
+          password: (r.password || '123456').trim(),
+          role: r.role || 'STAFF',
+          group: r.group,
+          position: r.position,
+          team: r.team || 'Tổ khối 1',
+          phone: (r.phone || '').trim(),
+        });
+      });
+
+      if (additions.length === 0) {
+        showToast('Tất cả viên chức trong danh sách nhập đã có sẵn trong hệ thống!', 'error');
+        return;
+      }
+
+      setStaff((prev) => [...prev, ...additions]);
+      setShowBulkImportModal(false);
+      showToast(`Đã thêm mới ${additions.length} viên chức vào danh sách!`);
+    }
   };
 
   const handleConfirmDelete = () => {
@@ -2053,7 +2389,7 @@ export default function App() {
                 className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-bold text-slate-700 bg-slate-50 outline-none"
               >
                 <option value="ALL">Tất cả Tổ chuyên môn / Bộ phận</option>
-                {TEAMS.map((tm) => (
+                {allTeams.map((tm) => (
                   <option key={tm} value={tm}>{tm}</option>
                 ))}
               </select>
@@ -2271,26 +2607,73 @@ export default function App() {
         {/* ================================================================ */}
         {activeTab === 'staff' && currentIsAdmin && (
           <div className="space-y-4">
-            <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-              <div>
-                <h2 className="text-base font-extrabold text-slate-900">
-                  Quản trị Nhân sự, Tổ chuyên môn &amp; Tài khoản đăng nhập
-                </h2>
-                <p className="text-xs text-slate-500 mt-1">
-                  Tổng cộng <strong>{staff.length}</strong> cán bộ, giáo viên, nhân viên thuộc 3 nhóm vị trí việc làm.
-                </p>
+            <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-xs space-y-4">
+              <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
+                <div>
+                  <h2 className="text-base font-extrabold text-slate-900">
+                    Quản trị Nhân sự, Tổ chuyên môn &amp; Tài khoản đăng nhập
+                  </h2>
+                  <p className="text-xs text-slate-500 mt-1">
+                    Tổng cộng <strong>{staff.length}</strong> cán bộ, giáo viên, nhân viên thuộc 3 nhóm vị trí việc làm.
+                  </p>
+                </div>
+                <div className="flex items-center gap-2 flex-wrap">
+                  <button
+                    onClick={() => setShowBulkImportModal(true)}
+                    className="inline-flex items-center gap-2 px-3.5 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-xl shadow-xs transition-colors"
+                  >
+                    <Upload className="w-4 h-4" />
+                    Nhập từ Excel / Dán bảng tính
+                  </button>
+                  <button
+                    onClick={() => {
+                      exportStaffCredentialsCsv(staff);
+                      showToast('Đã xuất file danh sách tài khoản (.CSV) thành công!');
+                    }}
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold rounded-xl transition-colors"
+                  >
+                    <Download className="w-4 h-4" />
+                    Xuất DS Tài khoản
+                  </button>
+                  <button
+                    onClick={() => setStaffModalState({ mode: 'ADD' })}
+                    className="inline-flex items-center gap-2 px-4 py-2.5 bg-[#0B4F8A] hover:bg-[#083B69] text-white text-xs font-bold rounded-xl shadow-xs transition-colors"
+                  >
+                    <UserPlus className="w-4 h-4" />
+                    Thêm thành viên
+                  </button>
+                </div>
               </div>
-              <button
-                onClick={() => setStaffModalState({ mode: 'ADD' })}
-                className="inline-flex items-center gap-2 px-4 py-2.5 bg-[#0B4F8A] hover:bg-[#083B69] text-white text-xs font-bold rounded-xl shadow-xs"
-              >
-                <UserPlus className="w-4 h-4" />
-                Thêm thành viên mới
-              </button>
+
+              {/* Thanh tìm kiếm & lọc theo tổ */}
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-3 border-t border-slate-100">
+                <div className="relative sm:col-span-2">
+                  <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                  <input
+                    type="text"
+                    value={staffSearch}
+                    onChange={(e) => setStaffSearch(e.target.value)}
+                    placeholder="Tìm nhanh theo họ tên, chức vụ, tài khoản..."
+                    className="w-full pl-9 pr-3 py-2 rounded-xl border border-slate-200 focus:border-[#0B4F8A] outline-none text-xs font-medium"
+                  />
+                </div>
+                <select
+                  value={staffTeamFilter}
+                  onChange={(e) => setStaffTeamFilter(e.target.value)}
+                  className="px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 text-xs font-bold text-slate-700 outline-none"
+                >
+                  <option value="ALL">Tất cả Tổ ({staff.length})</option>
+                  {allTeams.map((tm) => (
+                    <option key={tm} value={tm}>
+                      {tm} ({staff.filter((s) => s.team === tm).length})
+                    </option>
+                  ))}
+                </select>
+              </div>
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-              {staff.map((member) => {
+              {filteredStaffAdmin.map((member) => {
                 const grp = JOB_GROUPS[member.group];
                 return (
                   <div key={member.id} className="bg-white p-5 rounded-2xl border border-slate-200 shadow-xs space-y-3 flex flex-col justify-between">
@@ -2450,8 +2833,19 @@ export default function App() {
       {staffModalState && (
         <StaffFormModal
           state={staffModalState}
+          teamsList={allTeams}
           onClose={() => setStaffModalState(null)}
           onSave={handleSaveStaff}
+        />
+      )}
+
+      {/* 7B. Modal Nhập hàng loạt từ Excel / CSV */}
+      {showBulkImportModal && (
+        <BulkImportStaffModal
+          existingUsernames={staff.map((s) => s.username)}
+          teamsList={allTeams}
+          onClose={() => setShowBulkImportModal(false)}
+          onImport={handleBulkImportStaff}
         />
       )}
 
@@ -3463,7 +3857,7 @@ function RegConfigModal({ period, config, onClose, onSave }) {
   );
 }
 
-function StaffFormModal({ state, onClose, onSave }) {
+function StaffFormModal({ state, teamsList = TEAMS, onClose, onSave }) {
   const isEdit = state.mode === 'EDIT' && state.member;
   const [name, setName] = useState(isEdit ? state.member.name : '');
   const [username, setUsername] = useState(isEdit ? state.member.username : '');
@@ -3570,7 +3964,7 @@ function StaffFormModal({ state, onClose, onSave }) {
               onChange={(e) => setTeam(e.target.value)}
               className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-semibold outline-none"
             >
-              {TEAMS.map((tm) => (
+              {teamsList.map((tm) => (
                 <option key={tm} value={tm}>{tm}</option>
               ))}
             </select>
@@ -3612,6 +4006,294 @@ function StaffFormModal({ state, onClose, onSave }) {
             </button>
           </div>
         </form>
+      </div>
+    </div>
+  );
+}
+
+function BulkImportStaffModal({ existingUsernames, teamsList, onClose, onImport }) {
+  const [rawText, setRawText] = useState('');
+  const [importMode, setImportMode] = useState('REPLACE'); // 'REPLACE' | 'APPEND'
+  const [previewRows, setPreviewRows] = useState([]);
+  const [step, setStep] = useState('INPUT'); // 'INPUT' | 'PREVIEW'
+  const [parseError, setParseError] = useState('');
+
+  const handleFileUpload = (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      setRawText(String(reader.result || ''));
+      setParseError('');
+    };
+    reader.readAsText(file, 'UTF-8');
+    e.target.value = '';
+  };
+
+  const handleParse = () => {
+    const rows = parseBulkStaffText(
+      rawText,
+      importMode === 'APPEND' ? existingUsernames : []
+    );
+    if (rows.length === 0) {
+      setParseError(
+        'Chưa nhận diện được dòng nhân sự hợp lệ. Thầy hãy dán các cột: Họ và tên, Chức vụ/Vị trí, Tổ chuyên môn (mỗi người 1 dòng).'
+      );
+      return;
+    }
+    setParseError('');
+    setPreviewRows(rows);
+    setStep('PREVIEW');
+  };
+
+  const updateRow = (tempId, patch) => {
+    setPreviewRows((prev) =>
+      prev.map((r) => {
+        if (r.tempId !== tempId) return r;
+        const updated = { ...r, ...patch };
+        if (patch.position) {
+          const foundGroup = Object.values(JOB_GROUPS).find((g) =>
+            g.positions.includes(patch.position)
+          );
+          if (foundGroup) updated.group = foundGroup.id;
+          if (updated.role !== 'SUPER_ADMIN' && updated.role !== 'ADMIN') {
+            updated.role = ['HT', 'PHT', 'TT', 'TPCM'].includes(patch.position)
+              ? 'MANAGER'
+              : 'STAFF';
+          }
+        }
+        return updated;
+      })
+    );
+  };
+
+  const removeRow = (tempId) => {
+    setPreviewRows((prev) => prev.filter((r) => r.tempId !== tempId));
+  };
+
+  const allPositions = Object.keys(POSITION_FULL_NAMES);
+
+  return (
+    <div className="fixed inset-0 z-[60] bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
+      <div className="bg-white rounded-2xl max-w-5xl w-full shadow-2xl border border-slate-200 overflow-hidden my-auto flex flex-col max-h-[92vh]">
+        <div className="px-6 py-4 bg-emerald-600 text-white flex items-center justify-between shrink-0">
+          <div className="flex items-center gap-2">
+            <Upload className="w-5 h-5" />
+            <h3 className="font-bold text-base">
+              Nhập danh sách Viên chức từ Excel / CSV (Hàng loạt)
+            </h3>
+          </div>
+          <button onClick={onClose} className="text-emerald-100 hover:text-white">
+            <X className="w-5 h-5" />
+          </button>
+        </div>
+
+        <div className="p-6 overflow-y-auto flex-1 space-y-4">
+          {step === 'INPUT' ? (
+            <>
+              <div className="p-4 rounded-xl bg-sky-50 border border-sky-200 text-xs text-slate-700 space-y-1.5">
+                <p className="font-extrabold text-[#0B4F8A]">
+                  Hướng dẫn thao tác nhanh từ file "SỔ QUẢN LÝ NHÂN SỰ_2.xlsx" (chỉ mất 5 giây):
+                </p>
+                <ol className="list-decimal pl-5 space-y-1">
+                  <li>Mở file Excel của trường, bôi đen các cột: <strong>(STT) | Họ và tên | Chức vụ/Vị trí | Tổ chuyên môn | SĐT (nếu có)</strong> rồi bấm <strong>Ctrl + C</strong>.</li>
+                  <li>Dán trực tiếp (<strong>Ctrl + V</strong>) vào ô bên dưới (hoặc chọn file <strong>.CSV</strong> đã lưu từ Excel).</li>
+                  <li>Hệ thống tự động bỏ cột STT, tự phân Nhóm vị trí, tạo tài khoản đăng nhập không trùng và đặt mật khẩu mặc định <strong>123456</strong>.</li>
+                </ol>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <label
+                  className={`p-3 rounded-xl border cursor-pointer flex items-start gap-2.5 text-xs ${
+                    importMode === 'REPLACE'
+                      ? 'bg-emerald-50 border-emerald-400 text-emerald-900'
+                      : 'bg-slate-50 border-slate-200 text-slate-600'
+                  }`}
+                >
+                  <input
+                    type="radio"
+                    name="importMode"
+                    checked={importMode === 'REPLACE'}
+                    onChange={() => setImportMode('REPLACE')}
+                    className="mt-0.5 accent-emerald-600"
+                  />
+                  <div>
+                    <p className="font-extrabold">Thay thế danh sách mẫu hiện tại</p>
+                    <p className="text-[11px] opacity-80">
+                      Xóa nhân sự mẫu, nạp đúng danh sách trường (tự giữ quyền Quản trị của thầy Dũng &amp; thầy Trường).
+                    </p>
+                  </div>
+                </label>
+
+                <label
+                  className={`p-3 rounded-xl border cursor-pointer flex items-start gap-2.5 text-xs ${
+                    importMode === 'APPEND'
+                      ? 'bg-sky-50 border-sky-400 text-[#0B4F8A]'
+                      : 'bg-slate-50 border-slate-200 text-slate-600'
+                  }`}
+                >
+                  <input
+                    type="radio"
+                    name="importMode"
+                    checked={importMode === 'APPEND'}
+                    onChange={() => setImportMode('APPEND')}
+                    className="mt-0.5 accent-[#0B4F8A]"
+                  />
+                  <div>
+                    <p className="font-extrabold">Thêm bổ sung vào danh sách hiện có</p>
+                    <p className="text-[11px] opacity-80">
+                      Giữ nguyên nhân sự cũ và chỉ thêm các viên chức chưa có tên.
+                    </p>
+                  </div>
+                </label>
+              </div>
+
+              <div className="flex items-center justify-between gap-2 flex-wrap">
+                <label className="text-xs font-extrabold text-slate-700">
+                  Dán dữ liệu từ Excel vào đây:
+                </label>
+                <label className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg text-xs font-bold cursor-pointer">
+                  <Upload className="w-3.5 h-3.5" /> Hoặc chọn file .CSV / .TXT
+                  <input type="file" accept=".csv,.txt" className="hidden" onChange={handleFileUpload} />
+                </label>
+              </div>
+
+              <textarea
+                rows={9}
+                value={rawText}
+                onChange={(e) => setRawText(e.target.value)}
+                placeholder={
+                  'Ví dụ (dán trực tiếp từ Excel):\n1\tHuỳnh Trí Dũng\tHiệu trưởng\tBan Giám hiệu\t0918123456\n2\tNguyễn Văn Trường\tGVTH\tTổ Văn phòng\t0919234567\n3\tTrần Thị B\tGVTHCS\tTổ chuyên THCS'
+                }
+                className="w-full p-3.5 rounded-xl border border-slate-300 focus:border-emerald-600 outline-none text-xs font-mono leading-relaxed"
+              />
+
+              {parseError && (
+                <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-semibold flex items-center gap-2">
+                  <AlertCircle className="w-4 h-4 shrink-0" />
+                  <span>{parseError}</span>
+                </div>
+              )}
+
+              <div className="flex justify-end gap-2 pt-2">
+                <button
+                  onClick={onClose}
+                  className="px-4 py-2 rounded-xl bg-slate-100 text-slate-700 text-xs font-bold"
+                >
+                  Hủy
+                </button>
+                <button
+                  onClick={handleParse}
+                  className="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold"
+                >
+                  Kiểm tra danh sách trước khi nhập →
+                </button>
+              </div>
+            </>
+          ) : (
+            <>
+              <div className="flex items-center justify-between flex-wrap gap-2">
+                <p className="text-xs font-bold text-slate-700">
+                  Đã nhận diện <strong className="text-emerald-700 text-sm">{previewRows.length}</strong> viên chức. Thầy có thể chỉnh sửa trực tiếp Chức vụ, Tổ hoặc Tên đăng nhập trước khi lưu:
+                </p>
+                <button
+                  onClick={() => setStep('INPUT')}
+                  className="text-xs font-bold text-[#0B4F8A] hover:underline"
+                >
+                  ← Quay lại dán lại dữ liệu
+                </button>
+              </div>
+
+              <div className="overflow-x-auto border border-slate-200 rounded-xl max-h-[50vh]">
+                <table className="w-full text-left border-collapse text-xs">
+                  <thead className="bg-slate-50 sticky top-0 border-b border-slate-200 text-[11px] font-extrabold text-slate-600">
+                    <tr>
+                      <th className="p-2 text-center w-10">STT</th>
+                      <th className="p-2">Họ và tên</th>
+                      <th className="p-2">Chức vụ / Vị trí</th>
+                      <th className="p-2">Tổ chuyên môn</th>
+                      <th className="p-2">Tên đăng nhập</th>
+                      <th className="p-2 w-10 text-center">Xóa</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {previewRows.map((row, idx) => (
+                      <tr key={row.tempId} className="hover:bg-slate-50/70">
+                        <td className="p-2 text-center font-bold text-slate-500">{idx + 1}</td>
+                        <td className="p-2">
+                          <input
+                            type="text"
+                            value={row.name}
+                            onChange={(e) => updateRow(row.tempId, { name: e.target.value })}
+                            className="w-full px-2 py-1 rounded border border-slate-200 font-bold text-slate-800"
+                          />
+                        </td>
+                        <td className="p-2">
+                          <select
+                            value={row.position}
+                            onChange={(e) => updateRow(row.tempId, { position: e.target.value })}
+                            className="w-full px-2 py-1 rounded border border-slate-200 text-xs font-semibold"
+                          >
+                            {allPositions.map((p) => (
+                              <option key={p} value={p}>
+                                {p} – {POSITION_FULL_NAMES[p]}
+                              </option>
+                            ))}
+                          </select>
+                        </td>
+                        <td className="p-2">
+                          <select
+                            value={row.team}
+                            onChange={(e) => updateRow(row.tempId, { team: e.target.value })}
+                            className="w-full px-2 py-1 rounded border border-slate-200 text-xs font-semibold"
+                          >
+                            {Array.from(new Set([...teamsList, row.team])).map((tm) => (
+                              <option key={tm} value={tm}>{tm}</option>
+                            ))}
+                          </select>
+                        </td>
+                        <td className="p-2">
+                          <input
+                            type="text"
+                            value={row.username}
+                            onChange={(e) => updateRow(row.tempId, { username: e.target.value })}
+                            className="w-full px-2 py-1 rounded border border-slate-200 font-mono text-xs"
+                          />
+                        </td>
+                        <td className="p-2 text-center">
+                          <button
+                            type="button"
+                            onClick={() => removeRow(row.tempId)}
+                            className="p-1 text-rose-500 hover:bg-rose-50 rounded"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+
+              <div className="flex justify-end gap-2 pt-2">
+                <button
+                  onClick={onClose}
+                  className="px-4 py-2 rounded-xl bg-slate-100 text-slate-700 text-xs font-bold"
+                >
+                  Hủy
+                </button>
+                <button
+                  onClick={() => onImport(previewRows, importMode)}
+                  disabled={previewRows.length === 0}
+                  className="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white text-xs font-bold flex items-center gap-1.5"
+                >
+                  <Check className="w-4 h-4" />
+                  Xác nhận lưu {previewRows.length} viên chức
+                </button>
+              </div>
+            </>
+          )}
+        </div>
       </div>
     </div>
   );
