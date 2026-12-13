@@ -1,0 +1,3618 @@
+import React, { useState, useEffect, useMemo, useRef } from 'react';
+import {
+  LayoutDashboard,
+  ClipboardList,
+  FilePlus2,
+  Users,
+  Search,
+  LogOut,
+  Lock,
+  Unlock,
+  Clock,
+  CheckCircle2,
+  FileText,
+  Download,
+  Upload,
+  Plus,
+  Edit3,
+  Trash2,
+  X,
+  Eye,
+  FileSignature,
+  ShieldCheck,
+  UserPlus,
+  Copy,
+  KeyRound,
+  Image as ImageIcon,
+  Link as LinkIcon,
+  ExternalLink,
+  Calendar,
+  Award,
+  AlertCircle,
+  RotateCcw,
+  Settings,
+  Building2,
+  Briefcase,
+  Sparkles,
+  Check,
+  ChevronRight,
+} from 'lucide-react';
+
+// ============================================================================
+// 1. HẰNG SỐ & DỮ LIỆU KHỞI TẠO
+// ============================================================================
+
+const STORAGE_KEYS = {
+  STAFF: 'vg2_kpi_2027_staff_v4',
+  TASKS: 'vg2_kpi_2027_tasks_v4',
+  REG_CONFIG: 'vg2_kpi_2027_reg_config_v4',
+  SIGNED_DOCS: 'vg2_kpi_2027_signed_docs_v4',
+  USER_SIGNATURES: 'vg2_kpi_2027_user_signatures_v4',
+  CUSTOM_LOGO: 'vg2_kpi_2027_custom_logo_v4',
+  AUTH_USER: 'vg2_kpi_2027_auth_user_v4',
+};
+
+const PERIODS = [
+  { id: 'Q1-2027', label: 'Quý I / 2027', short: 'Quý I' },
+  { id: 'Q2-2027', label: 'Quý II / 2027', short: 'Quý II' },
+  { id: 'Q3-2027', label: 'Quý III / 2027', short: 'Quý III' },
+  { id: 'Q4-2027', label: 'Quý IV / 2027', short: 'Quý IV' },
+];
+
+const JOB_GROUPS = {
+  QUAN_LY: {
+    id: 'QUAN_LY',
+    label: 'Nhóm 1 – Quản lý',
+    short: 'Quản lý',
+    positions: ['HT', 'PHT', 'TT', 'TPCM'],
+    badgeClass: 'bg-indigo-50 text-indigo-700 border-indigo-200',
+  },
+  CHUYEN_MON: {
+    id: 'CHUYEN_MON',
+    label: 'Nhóm 2 – Chuyên môn nghiệp vụ',
+    short: 'Chuyên môn',
+    positions: ['GVTH', 'GVTHCS', 'Thư viện'],
+    badgeClass: 'bg-sky-50 text-sky-700 border-sky-200',
+  },
+  HO_TRO: {
+    id: 'HO_TRO',
+    label: 'Nhóm 3 – Việc làm Hỗ trợ',
+    short: 'Hỗ trợ',
+    positions: ['Tư vấn học sinh', 'Thí nghiệm – Thiết bị', 'Y tế học đường', 'Kế toán', 'Văn thư – Thủ quỹ'],
+    badgeClass: 'bg-amber-50 text-amber-700 border-amber-200',
+  },
+};
+
+const POSITION_FULL_NAMES = {
+  HT: 'Hiệu trưởng',
+  PHT: 'Phó Hiệu trưởng',
+  TT: 'Tổ trưởng',
+  TPCM: 'Tổ phó chuyên môn',
+  GVTH: 'Giáo viên Tiểu học',
+  GVTHCS: 'Giáo viên THCS',
+  'Thư viện': 'Nhân viên Thư viện',
+  'Tư vấn học sinh': 'Tư vấn học sinh',
+  'Thí nghiệm – Thiết bị': 'Thí nghiệm – Thiết bị',
+  'Y tế học đường': 'Y tế học đường',
+  'Kế toán': 'Kế toán',
+  'Văn thư – Thủ quỹ': 'Văn thư – Thủ quỹ',
+};
+
+const TEAMS = [
+  'Ban Giám hiệu',
+  'Tổ khối 1',
+  'Tổ khối 2-3',
+  'Tổ khối 4-5',
+  'Tổ GVBM Tiểu học',
+  'Tổ chuyên THCS',
+  'Tổ Văn phòng',
+];
+
+const COMPLETION_LEVELS = [
+  'Hoàn thành xuất sắc',
+  'Hoàn thành tốt',
+  'Hoàn thành',
+  'Đang thực hiện',
+  'Chưa hoàn thành',
+];
+
+const TASK_TEMPLATES = {
+  HT: [
+    { title: 'Chỉ đạo xây dựng và triển khai kế hoạch giáo dục nhà trường theo Quý', quantity: '01 kế hoạch & 03 cuộc họp giao ban', quality: 'Đúng tiến độ, 100% tổ thực hiện đồng bộ' },
+    { title: 'Kiểm tra nội bộ hoạt động chuyên môn và nề nếp dạy học toàn trường', quantity: '04 lượt kiểm tra/quý', quality: 'Có biên bản kết luận và biện pháp khắc phục kịp thời' },
+    { title: 'Điều hành công tác tài chính, cơ sở vật chất và công khai minh bạch', quantity: '100% chứng từ duyệt đúng quy định', quality: 'Đảm bảo đúng quy chế chi tiêu nội bộ' },
+  ],
+  PHT: [
+    { title: 'Điều hành chuyên môn cấp học, duyệt kế hoạch bài dạy và lịch báo giảng', quantity: '100% tổ chuyên môn/tuần', quality: 'Đảm bảo đúng phân phối chương trình' },
+    { title: 'Tổ chức thao giảng, chuyên đề đổi mới phương pháp dạy học', quantity: '02 chuyên đề/quý', quality: 'Đạt loại Tốt trở lên, có hồ sơ rút kinh nghiệm' },
+  ],
+  TT: [
+    { title: 'Tổ chức sinh hoạt tổ chuyên môn theo nghiên cứu bài học', quantity: '02 buổi/tháng (06 buổi/quý)', quality: '100% tổ viên tham gia, có nghị quyết cụ thể' },
+    { title: 'Dự giờ, kiểm tra hồ sơ chuyên môn và hỗ trợ đồng nghiệp trong tổ', quantity: '06 tiết dự giờ & 100% hồ sơ tổ viên', quality: 'Đánh giá khách quan, nâng cao chất lượng giảng dạy' },
+  ],
+  TPCM: [
+    { title: 'Phối hợp Tổ trưởng theo dõi nề nếp giảng dạy và hồ sơ chuyên môn tổ', quantity: '100% giáo viên trong tổ', quality: 'Kịp thời nhắc nhở, hỗ trợ chuyên môn' },
+    { title: 'Phụ trách bồi dưỡng học sinh giỏi / phụ đạo học sinh chưa đạt chuẩn', quantity: '01 kế hoạch & báo cáo tiến độ', quality: 'Có chuyển biến rõ nét về chất lượng' },
+  ],
+  GVTH: [
+    { title: 'Thực hiện giảng dạy đúng chương trình, kế hoạch bài dạy môn/lớp phụ trách', quantity: '23 tiết/tuần (đủ 100% tiết theo PPCT)', quality: 'Đảm bảo chuẩn kiến thức kỹ năng, đổi mới phương pháp' },
+    { title: 'Công tác chủ nhiệm lớp, quản lý nề nếp và phối hợp cha mẹ học sinh', quantity: '100% học sinh lớp chủ nhiệm', quality: 'Duy trì sĩ số 100%, lớp đạt nề nếp Tốt' },
+    { title: 'Hoàn thiện hồ sơ sổ sách điện tử, học bạ và cập nhật CSDL ngành', quantity: '100% hồ sơ quy định', quality: 'Chính xác, nộp đúng hạn nhà trường' },
+  ],
+  GVTHCS: [
+    { title: 'Giảng dạy bộ môn theo phân công chuyên môn và kế hoạch bài dạy', quantity: '19 tiết/tuần (100% tiết theo PPCT)', quality: 'Đảm bảo chất lượng đại trà và mũi nhọn' },
+    { title: 'Ra đề kiểm tra, chấm chữa bài và nhập điểm đúng quy chế đánh giá', quantity: '100% cột điểm thường xuyên, định kỳ', quality: 'Chính xác, khách quan, đúng tiến độ' },
+    { title: 'Tham gia sinh hoạt chuyên môn, dự giờ đồng nghiệp và tự bồi dưỡng', quantity: '04 tiết dự giờ/quý', quality: 'Áp dụng hiệu quả vào bài giảng thực tế' },
+  ],
+  'Thư viện': [
+    { title: 'Tổ chức phục vụ bạn đọc giáo viên, học sinh và quản lý mượn trả sách', quantity: '100% lịch mở cửa thư viện', quality: 'Sổ sách theo dõi đầy đủ, tỷ lệ bạn đọc tăng' },
+    { title: 'Giới thiệu sách theo chủ điểm tháng và sắp xếp kho sách chuẩn hóa', quantity: '03 buổi giới thiệu sách/quý', quality: 'Thu hút học sinh tham gia tích cực' },
+  ],
+  'Tư vấn học sinh': [
+    { title: 'Tổ chức tư vấn tâm lý học đường, hỗ trợ học sinh có hoàn cảnh đặc biệt', quantity: '03 chuyên đề/lượt tư vấn định kỳ', quality: 'Bảo mật thông tin, hỗ trợ hiệu quả' },
+  ],
+  'Thí nghiệm – Thiết bị': [
+    { title: 'Chuẩn bị, cấp phát và bảo quản thiết bị dạy học, phòng thực hành thí nghiệm', quantity: '100% phiếu mượn thiết bị của GV', quality: 'Thiết bị an toàn, đầy đủ, sổ theo dõi rõ ràng' },
+  ],
+  'Y tế học đường': [
+    { title: 'Chăm sóc sức khỏe ban đầu, quản lý tủ thuốc và phòng chống dịch bệnh', quantity: '100% ca sơ cứu & kiểm tra vệ sinh hàng tuần', quality: 'Đảm bảo an toàn trường học, báo cáo kịp thời' },
+  ],
+  'Kế toán': [
+    { title: 'Lập dự toán, thanh quyết toán lương, phụ cấp và các khoản chi đúng quy định', quantity: '100% hồ sơ chứng từ trong quý', quality: 'Chính xác, kịp thời, không để sai sót tài chính' },
+    { title: 'Báo cáo tài chính, công khai ngân sách và đối chiếu kho bạc định kỳ', quantity: '01 bộ báo cáo Quý', quality: 'Nộp đúng hạn, khớp số liệu 100%' },
+  ],
+  'Văn thư – Thủ quỹ': [
+    { title: 'Tiếp nhận, vào sổ, phát hành và lưu trữ văn bản đi – đến đúng thể thức', quantity: '100% văn bản đi/đến trong quý', quality: 'Chuyển giao kịp thời, lưu trữ khoa học' },
+    { title: 'Quản lý quỹ tiền mặt, thu – chi và đối chiếu sổ quỹ hàng tháng', quantity: '03 kỳ đối chiếu/quý', quality: 'Khớp tồn quỹ 100%, an toàn tuyệt đối' },
+  ],
+};
+
+const INITIAL_STAFF = [
+  {
+    id: 'st-1',
+    name: 'Huỳnh Trí Dũng',
+    username: 'dung.ht',
+    password: '123456',
+    role: 'SUPER_ADMIN',
+    group: 'QUAN_LY',
+    position: 'HT',
+    team: 'Ban Giám hiệu',
+    phone: '0918 123 456',
+  },
+  {
+    id: 'st-2',
+    name: 'Nguyễn Văn Trường',
+    username: 'truong.tk',
+    password: '123456',
+    role: 'ADMIN',
+    group: 'CHUYEN_MON',
+    position: 'GVTH',
+    team: 'Tổ Văn phòng',
+    phone: '0919 234 567',
+    note: 'Thư ký – Trợ lý quản trị',
+  },
+  {
+    id: 'st-3',
+    name: 'Trần Minh Tâm',
+    username: 'tam.pht',
+    password: '123456',
+    role: 'MANAGER',
+    group: 'QUAN_LY',
+    position: 'PHT',
+    team: 'Ban Giám hiệu',
+    phone: '0917 345 678',
+  },
+  {
+    id: 'st-4',
+    name: 'Lê Thị Tuyết Mai',
+    username: 'mai.tt',
+    password: '123456',
+    role: 'MANAGER',
+    group: 'QUAN_LY',
+    position: 'TT',
+    team: 'Tổ chuyên THCS',
+    phone: '0916 456 789',
+  },
+  {
+    id: 'st-5',
+    name: 'Phạm Ngọc Lan',
+    username: 'lan.gv',
+    password: '123456',
+    role: 'STAFF',
+    group: 'CHUYEN_MON',
+    position: 'GVTHCS',
+    team: 'Tổ chuyên THCS',
+    phone: '0988 567 890',
+  },
+  {
+    id: 'st-6',
+    name: 'Võ Thanh Hùng',
+    username: 'hung.gv',
+    password: '123456',
+    role: 'STAFF',
+    group: 'CHUYEN_MON',
+    position: 'GVTH',
+    team: 'Tổ khối 1',
+    phone: '0987 678 901',
+  },
+  {
+    id: 'st-7',
+    name: 'Nguyễn Thị Thảo',
+    username: 'thao.kt',
+    password: '123456',
+    role: 'STAFF',
+    group: 'HO_TRO',
+    position: 'Kế toán',
+    team: 'Tổ Văn phòng',
+    phone: '0977 789 012',
+  },
+];
+
+const INITIAL_REG_CONFIG = {
+  'Q1-2027': {
+    startDate: '2027-01-01T07:00',
+    endDate: '2027-01-15T17:00',
+    manualLocked: true,
+  },
+  'Q2-2027': {
+    startDate: '2026-01-01T07:00',
+    endDate: '2027-04-20T17:00',
+    manualLocked: false,
+  },
+  'Q3-2027': {
+    startDate: '2027-07-01T07:00',
+    endDate: '2027-07-15T17:00',
+    manualLocked: false,
+  },
+  'Q4-2027': {
+    startDate: '2027-10-01T07:00',
+    endDate: '2027-10-15T17:00',
+    manualLocked: false,
+  },
+};
+
+const INITIAL_TASKS = [
+  {
+    id: 't-101',
+    period: 'Q1-2027',
+    staffId: 'st-5',
+    title: 'Giảng dạy bộ môn Toán THCS theo đúng phân phối chương trình và kế hoạch bài dạy',
+    quantity: '19 tiết/tuần (100% số tiết Quý I)',
+    quality: 'Đảm bảo chất lượng đại trà >= 95%, có 02 tiết ứng dụng CNTT',
+    deadline: '2027-03-30',
+    progress: 90,
+    selfScore: 92,
+    completionLevel: 'Hoàn thành tốt',
+    managementResult: 'Đã hoàn thành 90% chương trình Quý I, hồ sơ bài dạy đầy đủ.',
+    evidences: [
+      { id: 'ev-1', type: 'link', name: 'Sổ kế hoạch bài dạy Toán Quý I', url: 'https://drive.google.com' },
+    ],
+    source: 'SELF_REGISTERED',
+    assignedByName: '',
+    updatedAt: '10/03/2027',
+  },
+  {
+    id: 't-102',
+    period: 'Q1-2027',
+    staffId: 'st-5',
+    title: 'Bồi dưỡng đội tuyển học sinh giỏi Toán cấp huyện đợt 1',
+    quantity: '12 buổi bồi dưỡng trực tiếp',
+    quality: 'Có ít nhất 02 học sinh đạt giải khuyến khích trở lên',
+    deadline: '2027-03-25',
+    progress: 100,
+    selfScore: 96,
+    completionLevel: 'Hoàn thành xuất sắc',
+    managementResult: 'Hoàn thành 12/12 buổi, học sinh đạt 01 giải Nhì và 02 giải Ba.',
+    evidences: [],
+    source: 'ASSIGNED',
+    assignedByName: 'Lê Thị Tuyết Mai (TT)',
+    updatedAt: '12/03/2027',
+  },
+  {
+    id: 't-103',
+    period: 'Q1-2027',
+    staffId: 'st-6',
+    title: 'Thực hiện giảng dạy lớp 1A và duy trì nề nếp, sĩ số học sinh 100%',
+    quantity: '23 tiết/tuần, 32/32 học sinh chuyên cần',
+    quality: '100% học sinh hoàn thành chương trình môn học giữa kỳ',
+    deadline: '2027-03-31',
+    progress: 85,
+    selfScore: 88,
+    completionLevel: 'Hoàn thành tốt',
+    managementResult: 'Sĩ số ổn định 100%, đã tổ chức họp phụ huynh giữa kỳ.',
+    evidences: [],
+    source: 'SELF_REGISTERED',
+    assignedByName: '',
+    updatedAt: '08/03/2027',
+  },
+  {
+    id: 't-104',
+    period: 'Q1-2027',
+    staffId: 'st-7',
+    title: 'Lập dự toán, chi trả lương, phụ cấp và quyết toán tài chính Quý I/2027',
+    quantity: '100% chứng từ lương & chi thường xuyên Quý I',
+    quality: 'Chính xác tuyệt đối, đối chiếu kho bạc đúng hạn',
+    deadline: '2027-03-28',
+    progress: 95,
+    selfScore: 95,
+    completionLevel: 'Hoàn thành xuất sắc',
+    managementResult: 'Đã hoàn tất chi trả tháng 1, 2, 3 và công khai tài chính quý.',
+    evidences: [],
+    source: 'SELF_REGISTERED',
+    assignedByName: '',
+    updatedAt: '11/03/2027',
+  },
+  {
+    id: 't-105',
+    period: 'Q1-2027',
+    staffId: 'st-4',
+    title: 'Tổ chức sinh hoạt Tổ chuyên THCS theo nghiên cứu bài học và dự giờ tổ viên',
+    quantity: '06 buổi sinh hoạt tổ & 08 tiết dự giờ',
+    quality: '100% tổ viên tham gia đầy đủ, biên bản đúng quy định',
+    deadline: '2027-03-30',
+    progress: 80,
+    selfScore: 86,
+    completionLevel: 'Hoàn thành tốt',
+    managementResult: 'Đã thực hiện 5/6 buổi SHCM và dự giờ 7 tiết đạt loại Khá, Giỏi.',
+    evidences: [],
+    source: 'SELF_REGISTERED',
+    assignedByName: '',
+    updatedAt: '09/03/2027',
+  },
+  {
+    id: 't-201',
+    period: 'Q2-2027',
+    staffId: 'st-5',
+    title: 'Hoàn thành chương trình học kỳ II và ôn tập kiểm tra cuối năm môn Toán',
+    quantity: '19 tiết/tuần & 01 bộ đề cương ôn tập',
+    quality: 'Tỷ lệ học sinh đạt yêu cầu từ 96% trở lên',
+    deadline: '2027-05-25',
+    progress: 20,
+    selfScore: 20,
+    completionLevel: 'Đang thực hiện',
+    managementResult: '',
+    evidences: [],
+    source: 'SELF_REGISTERED',
+    assignedByName: '',
+    updatedAt: '02/04/2027',
+  },
+];
+
+const INITIAL_SIGNED_DOCS = {
+  'Q1-2027_st-5': {
+    signedAt: '16/01/2027 08:30',
+    fileName: 'BangDangKyNhiemVu_Q1-2027_Pham_Ngoc_Lan_DaKySo.doc',
+    method: 'Ký số điện tử trên App',
+    signatureImage: '',
+    teamLeaderSign: {
+      signerName: 'Lê Thị Tuyết Mai',
+      signerPosition: 'TT',
+      team: 'Tổ chuyên THCS',
+      signedAt: '16/01/2027 14:15',
+      signatureImage: '',
+    },
+  },
+};
+
+// ============================================================================
+// 2. HÀM TIỆN ÍCH (HELPER FUNCTIONS)
+// ============================================================================
+
+function removeAccents(str = '') {
+  return str
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/đ/g, 'd')
+    .replace(/Đ/g, 'D')
+    .toLowerCase();
+}
+
+function formatDateVN(date = new Date()) {
+  const d = new Date(date);
+  const dd = String(d.getDate()).padStart(2, '0');
+  const mm = String(d.getMonth() + 1).padStart(2, '0');
+  const yyyy = d.getFullYear();
+  return `${dd}/${mm}/${yyyy}`;
+}
+
+function formatDateTimeVN(date = new Date()) {
+  const d = new Date(date);
+  const hh = String(d.getHours()).padStart(2, '0');
+  const mi = String(d.getMinutes()).padStart(2, '0');
+  return `${formatDateVN(d)} ${hh}:${mi}`;
+}
+
+function formatIsoDateVN(isoDate) {
+  if (!isoDate) return '—';
+  const parts = isoDate.split('-');
+  if (parts.length !== 3) return isoDate;
+  return `${parts[2]}/${parts[1]}/${parts[0]}`;
+}
+
+function isRegistrationOpen(config) {
+  if (!config) return false;
+  if (config.manualLocked) return false;
+  const now = new Date();
+  const start = config.startDate ? new Date(config.startDate) : null;
+  const end = config.endDate ? new Date(config.endDate) : null;
+  if (start && now < start) return false;
+  if (end && now > end) return false;
+  return true;
+}
+
+function getRegistrationStatusLabel(config) {
+  if (!config) return { open: false, text: 'Chưa cấu hình', color: 'bg-slate-100 text-slate-600' };
+  if (config.manualLocked) {
+    return { open: false, text: 'Đã khóa đăng ký', color: 'bg-rose-50 text-rose-700 border-rose-200' };
+  }
+  const now = new Date();
+  const start = config.startDate ? new Date(config.startDate) : null;
+  const end = config.endDate ? new Date(config.endDate) : null;
+  if (start && now < start) {
+    return { open: false, text: 'Chưa đến giờ mở ĐK', color: 'bg-amber-50 text-amber-700 border-amber-200' };
+  }
+  if (end && now > end) {
+    return { open: false, text: 'Hết hạn đăng ký', color: 'bg-rose-50 text-rose-700 border-rose-200' };
+  }
+  return { open: true, text: 'Đang mở đăng ký', color: 'bg-emerald-50 text-emerald-700 border-emerald-200' };
+}
+
+function getRoleLabel(user) {
+  if (!user) return '';
+  if (user.role === 'SUPER_ADMIN') return 'Quản trị chung (Hiệu trưởng)';
+  if (user.role === 'ADMIN') return 'Trợ lý quản trị (Thư ký)';
+  if (user.role === 'MANAGER') return POSITION_FULL_NAMES[user.position] || 'Quản lý';
+  return POSITION_FULL_NAMES[user.position] || user.position;
+}
+
+function canAssignExtraTasks(user) {
+  if (!user) return false;
+  // Chỉ Hiệu trưởng (HT), Phó Hiệu trưởng (PHT), Tổ trưởng (TT) mới có quyền giao thêm việc
+  return ['HT', 'PHT', 'TT'].includes(user.position);
+}
+
+function isAdminUser(user) {
+  if (!user) return false;
+  return user.role === 'SUPER_ADMIN' || user.role === 'ADMIN';
+}
+
+function isTeamLeaderUser(user) {
+  if (!user) return false;
+  return user.position === 'TT';
+}
+
+// Tạo nội dung HTML chuẩn Microsoft Word (.doc)
+function buildWordHtml({ person, period, tasks, signedInfo }) {
+  const periodObj = PERIODS.find((p) => p.id === period);
+  const periodTitle = periodObj ? periodObj.label.toUpperCase() : period;
+  const groupObj = JOB_GROUPS[person.group];
+  const selfCount = tasks.filter((t) => t.source !== 'ASSIGNED').length;
+  const assignedCount = tasks.filter((t) => t.source === 'ASSIGNED').length;
+  const hasPersonalSign = Boolean(signedInfo?.signedAt);
+  const teamLeaderSign = signedInfo?.teamLeaderSign || null;
+
+  const rowsHtml =
+    tasks.length === 0
+      ? `<tr><td colspan="7" style="text-align:center;font-style:italic;padding:12px;">Chưa có nhiệm vụ nào trong kỳ này.</td></tr>`
+      : tasks
+          .map((t, idx) => {
+            const evHtml =
+              t.evidences && t.evidences.length > 0
+                ? `<div style="margin-top:4px;font-size:10pt;"><b>Minh chứng:</b> ${t.evidences
+                    .map((ev) =>
+                      ev.type === 'link'
+                        ? `<a href="${ev.url}" style="color:#0B4F8A;">${ev.name || ev.url}</a>`
+                        : `[Ảnh: ${ev.name || 'Minh chứng'}]`
+                    )
+                    .join('; ')}</div>`
+                : '';
+            const sourceTag =
+              t.source === 'ASSIGNED'
+                ? `<div style="font-size:9.5pt;color:#6d28d9;font-style:italic;">(Được giao thêm bởi: ${t.assignedByName || 'Lãnh đạo'})</div>`
+                : '';
+            return `
+              <tr>
+                <td style="text-align:center;vertical-align:top;padding:6px;border:1px solid #000;">${idx + 1}</td>
+                <td style="vertical-align:top;padding:6px;border:1px solid #000;">
+                  <b>${t.title}</b>${sourceTag}
+                  ${t.deadline ? `<div style="font-size:9.5pt;color:#475569;">Hạn HT: ${formatIsoDateVN(t.deadline)}</div>` : ''}
+                </td>
+                <td style="vertical-align:top;padding:6px;border:1px solid #000;">${t.quantity || ''}</td>
+                <td style="vertical-align:top;padding:6px;border:1px solid #000;">${t.quality || ''}</td>
+                <td style="text-align:center;vertical-align:top;padding:6px;border:1px solid #000;">
+                  <b>${t.progress ?? 0}%</b><br/>
+                  <span style="font-size:9.5pt;">Tự chấm: ${t.selfScore ?? 0}/100</span>
+                </td>
+                <td style="text-align:center;vertical-align:top;padding:6px;border:1px solid #000;">${t.updatedAt || formatDateVN()}</td>
+                <td style="vertical-align:top;padding:6px;border:1px solid #000;">
+                  <div><b>Mức độ:</b> ${t.completionLevel || 'Đang thực hiện'}</div>
+                  ${t.managementResult ? `<div style="margin-top:2px;">${t.managementResult}</div>` : ''}
+                  ${evHtml}
+                </td>
+              </tr>
+            `;
+          })
+          .join('');
+
+  return `
+  <html xmlns:o="urn:schemas-microsoft-com:office:office"
+        xmlns:w="urn:schemas-microsoft-com:office:word"
+        xmlns="http://www.w3.org/TR/REC-html40">
+  <head>
+    <meta charset="utf-8" />
+    <title>Bảng đăng ký nhiệm vụ ${periodTitle} - ${person.name}</title>
+    <style>
+      @page { size: A4 landscape; margin: 1.5cm; }
+      body { font-family: "Times New Roman", serif; font-size: 12pt; color: #000; line-height: 1.35; }
+      table { border-collapse: collapse; width: 100%; }
+      .header-tbl td { border: none; text-align: center; vertical-align: top; }
+      .main-tbl th { background-color: #f1f5f9; font-weight: bold; text-align: center; border: 1px solid #000; padding: 6px; font-size: 11pt; }
+      .main-tbl td { font-size: 11pt; }
+      .sign-tbl td { border: none; text-align: center; vertical-align: top; padding: 6px; }
+    </style>
+  </head>
+  <body>
+    <table class="header-tbl" style="margin-bottom:14px;">
+      <tr>
+        <td style="width:45%;">
+          <div>UBND XÃ VĨNH GIA</div>
+          <div style="font-weight:bold;">TRƯỜNG TH&amp;THCS VĨNH GIA 2</div>
+          <div style="width:120px;border-bottom:1px solid #000;margin:4px auto 0 auto;"></div>
+        </td>
+        <td style="width:55%;">
+          <div style="font-weight:bold;">CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM</div>
+          <div style="font-weight:bold;">Độc lập - Tự do - Hạnh phúc</div>
+          <div style="width:160px;border-bottom:1px solid #000;margin:4px auto 0 auto;"></div>
+        </td>
+      </tr>
+    </table>
+
+    <div style="text-align:center;margin:14px 0 10px 0;">
+      <div style="font-size:14pt;font-weight:bold;">BẢNG ĐĂNG KÝ NHIỆM VỤ ${periodTitle}</div>
+      <div style="font-style:italic;font-size:11pt;">(Kèm theo Kế hoạch theo dõi KPI viên chức theo Vị trí việc làm năm 2027)</div>
+    </div>
+
+    <div style="margin-bottom:10px;font-size:11.5pt;">
+      <div><b>Họ và tên viên chức:</b> ${person.name} &nbsp;&nbsp;|&nbsp;&nbsp; <b>Tổ chuyên môn / Bộ phận:</b> ${person.team || 'Chưa phân tổ'}</div>
+      <div><b>Chức danh / Vị trí việc làm:</b> ${person.position} (${POSITION_FULL_NAMES[person.position] || person.position}) &nbsp;&nbsp;|&nbsp;&nbsp; <b>Nhóm vị trí:</b> ${groupObj ? groupObj.label : ''}</div>
+      <div><b>Kỳ thực hiện:</b> ${periodObj ? periodObj.label : period} &nbsp;&nbsp;|&nbsp;&nbsp; <b>Tổng số nhiệm vụ:</b> ${tasks.length} (Tự đăng ký: ${selfCount}, Được giao thêm: ${assignedCount})</div>
+    </div>
+
+    <table class="main-tbl">
+      <thead>
+        <tr>
+          <th style="width:4%;">STT</th>
+          <th style="width:25%;">Đầu công việc (Nhiệm vụ đăng ký)</th>
+          <th style="width:14%;">Số lượng</th>
+          <th style="width:15%;">Chất lượng</th>
+          <th style="width:10%;">Tiến độ</th>
+          <th style="width:10%;">Ngày cập nhật</th>
+          <th style="width:22%;">Kết quả quản lý thực hiện</th>
+        </tr>
+      </thead>
+      <tbody>
+        ${rowsHtml}
+      </tbody>
+    </table>
+
+    <table class="sign-tbl" style="margin-top:24px;">
+      <tr>
+        <td style="width:33%;">
+          <b>HIỆU TRƯỞNG</b><br/>
+          <i>(Ký số, đóng dấu)</i>
+          <div style="min-height:68px;"></div>
+          <b>Huỳnh Trí Dũng</b>
+        </td>
+        <td style="width:33%;">
+          <b>TỔ TRƯỞNG XÁC NHẬN</b><br/>
+          <i>(Ký số, ghi rõ họ tên)</i>
+          <div style="margin:8px auto;padding:6px;border:1px dashed #059669;min-height:54px;font-size:10pt;color:#047857;">
+            ${
+              teamLeaderSign
+                ? `${teamLeaderSign.signatureImage ? `<img src="${teamLeaderSign.signatureImage}" alt="Chữ ký Tổ trưởng" style="max-height:54px;max-width:140px;display:block;margin:0 auto 4px auto;" />` : ''}<b>ĐÃ KÝ XÁC NHẬN</b><br/>Tổ trưởng: ${teamLeaderSign.signerName}<br/>Ngày ký: ${teamLeaderSign.signedAt}`
+                : `<br/><i>[Chưa ký xác nhận]</i>`
+            }
+          </div>
+          <b>${teamLeaderSign ? teamLeaderSign.signerName : '....................................'}</b>
+        </td>
+        <td style="width:34%;">
+          <b>NGƯỜI ĐĂNG KÝ NHIỆM VỤ</b><br/>
+          <i>(Ký số xác nhận hồ sơ lưu)</i>
+          <div style="margin:8px auto;padding:6px;border:1px dashed #0B4F8A;min-height:54px;font-size:10pt;color:#0B4F8A;">
+            ${
+              hasPersonalSign
+                ? `${signedInfo.signatureImage ? `<img src="${signedInfo.signatureImage}" alt="Chữ ký cá nhân" style="max-height:54px;max-width:140px;display:block;margin:0 auto 4px auto;" />` : ''}<b>ĐÃ KÝ SỐ ĐIỆN TỬ</b><br/>Người ký: ${person.name}<br/>Ngày ký: ${signedInfo.signedAt}`
+                : `<br/><i>[Khung ký số cá nhân]</i>`
+            }
+          </div>
+          <b>${person.name}</b>
+        </td>
+      </tr>
+    </table>
+  </body>
+  </html>`;
+}
+
+function downloadWordFile({ person, period, tasks, signedInfo }) {
+  const html = buildWordHtml({ person, period, tasks, signedInfo });
+  const blob = new Blob(['\ufeff', html], { type: 'application/msword;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  const safeName = removeAccents(person.name).replace(/\s+/g, '_');
+  a.href = url;
+  a.download = `BangDangKyNhiemVu_${period}_${safeName}.doc`;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+}
+
+// ============================================================================
+// 3. LOGO TRƯỜNG TH&THCS VĨNH GIA 2 (SVG CHUẨN + HỖ TRỢ TẢI ẢNH)
+// ============================================================================
+
+function SchoolLogo({ customLogo, size = 48 }) {
+  if (customLogo) {
+    return (
+      <img
+        src={customLogo}
+        alt="Logo Trường TH&THCS Vĩnh Gia 2"
+        style={{ width: size, height: size }}
+        className="rounded-full object-contain bg-white p-0.5 shadow-sm border border-sky-200 shrink-0"
+      />
+    );
+  }
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 200 200"
+      className="shrink-0 drop-shadow-xs"
+      xmlns="http://www.w3.org/2000/svg"
+    >
+      <defs>
+        <path id="topArcVG2" d="M 24,100 A 76,76 0 1,1 176,100" />
+        <path id="bottomArcVG2" d="M 38,132 A 72,72 0 0,0 162,132" />
+      </defs>
+      <circle cx="100" cy="100" r="96" fill="#FFFFFF" stroke="#0B4F8A" strokeWidth="5" />
+      <circle cx="100" cy="100" r="70" fill="#0B5394" />
+      {/* Cây xanh hai bên */}
+      <circle cx="62" cy="70" r="18" fill="#7CB342" />
+      <circle cx="142" cy="74" r="16" fill="#7CB342" />
+      <rect x="60" y="76" width="4" height="22" fill="#FFFFFF" />
+      <rect x="140" y="78" width="4" height="20" fill="#FFFFFF" />
+      {/* Ngôi nhà */}
+      <polygon points="100,44 52,78 60,84 100,56 140,84 148,78" fill="#FFFFFF" stroke="#0B4F8A" strokeWidth="2.5" />
+      <rect x="66" y="76" width="68" height="44" fill="#FFFFFF" />
+      {/* Cửa sổ mái */}
+      <rect x="92" y="64" width="16" height="10" fill="#0B4F8A" />
+      <line x1="100" y1="64" x2="100" y2="74" stroke="#FFFFFF" strokeWidth="1.5" />
+      <line x1="92" y1="69" x2="108" y2="69" stroke="#FFFFFF" strokeWidth="1.5" />
+      {/* Chữ VG đỏ */}
+      <text x="100" y="109" textAnchor="middle" fill="#D31920" fontWeight="900" fontSize="34" fontFamily="Arial, sans-serif" fontStyle="italic">
+        VG
+      </text>
+      {/* Trang sách đỏ */}
+      <path d="M 100,136 Q 74,114 34,116 L 44,132 Q 78,128 100,144 Z" fill="#D31920" />
+      <path d="M 100,136 Q 126,114 166,116 L 156,132 Q 122,128 100,144 Z" fill="#D31920" />
+      {/* Thảm cỏ xanh */}
+      <path d="M 42,140 Q 74,126 100,146 Q 126,126 158,140 A 68,68 0 0,1 42,140 Z" fill="#7CB342" />
+      {/* Bông lúa vàng */}
+      <path d="M 32,126 Q 40,154 64,166" fill="none" stroke="#F59E0B" strokeWidth="6" strokeLinecap="round" strokeDasharray="3 5" />
+      <path d="M 168,126 Q 160,154 136,166" fill="none" stroke="#F59E0B" strokeWidth="6" strokeLinecap="round" strokeDasharray="3 5" />
+      {/* Chữ vòng cung */}
+      <text fill="#0B3B6B" fontSize="11.5" fontWeight="800" fontFamily="Arial, sans-serif">
+        <textPath href="#topArcVG2" startOffset="50%" textAnchor="middle">
+          TRƯỜNG TIỂU HỌC VÀ THCS VĨNH GIA 2
+        </textPath>
+      </text>
+      <text fill="#D31920" fontSize="15" fontWeight="900" fontFamily="Arial, sans-serif" letterSpacing="1.5">
+        <textPath href="#bottomArcVG2" startOffset="50%" textAnchor="middle">
+          AN GIANG
+        </textPath>
+      </text>
+    </svg>
+  );
+}
+
+// ============================================================================
+// 4. MÀN HÌNH ĐĂNG NHẬP (GỌN GÀNG, CHUYÊN NGHIỆP, KHÔNG CHỌN NHANH TÀI KHOẢN)
+// ============================================================================
+
+function LoginScreen({ staff, customLogo, onLogin }) {
+  const [username, setUsername] = useState('');
+  const [password, setPassword] = useState('');
+  const [error, setError] = useState('');
+
+  const handleSubmit = (e) => {
+    e.preventDefault();
+    const u = username.trim().toLowerCase();
+    const found = staff.find(
+      (s) => s.username.toLowerCase() === u && s.password === password
+    );
+    if (!found) {
+      setError('Tên đăng nhập hoặc mật khẩu không chính xác. Vui lòng kiểm tra lại!');
+      return;
+    }
+    setError('');
+    onLogin(found);
+  };
+
+  return (
+    <div className="min-h-screen bg-gradient-to-br from-sky-50 via-white to-indigo-50 flex items-center justify-center p-4">
+      <div className="max-w-4xl w-full bg-white rounded-3xl shadow-2xl shadow-sky-900/10 border border-slate-200/80 overflow-hidden grid grid-cols-1 md:grid-cols-12">
+        {/* Cột trái - Thương hiệu nhà trường */}
+        <div className="md:col-span-5 bg-gradient-to-br from-[#0B4F8A] via-[#0E64AD] to-[#083B69] text-white p-8 flex flex-col justify-between relative overflow-hidden">
+          <div className="absolute -right-12 -top-12 w-44 h-44 rounded-full bg-white/10 blur-xl pointer-events-none" />
+          <div className="absolute -left-10 -bottom-10 w-40 h-40 rounded-full bg-sky-300/10 blur-xl pointer-events-none" />
+
+          <div className="relative z-10 flex flex-col items-center text-center mt-2">
+            <div className="bg-white p-2 rounded-full shadow-lg mb-5">
+              <SchoolLogo customLogo={customLogo} size={96} />
+            </div>
+            <p className="text-[11px] font-bold uppercase tracking-widest text-sky-200 mb-1">
+              UBND XÃ VĨNH GIA
+            </p>
+            <h1 className="text-xl font-extrabold tracking-tight leading-snug">
+              TRƯỜNG TH&amp;THCS VĨNH GIA 2
+            </h1>
+            <div className="w-16 h-1 bg-amber-400 rounded-full my-4" />
+            <p className="text-sm font-semibold text-sky-100">
+              Hệ thống Quản lý KPI Viên chức &amp; Đăng ký Nhiệm vụ theo Vị trí việc làm
+            </p>
+          </div>
+
+          <div className="relative z-10 mt-8 pt-5 border-t border-white/15 text-xs text-sky-100/90 space-y-2">
+            <div className="flex items-center gap-2">
+              <CheckCircle2 className="w-4 h-4 text-emerald-300 shrink-0" />
+              <span>Cá nhân chủ động đăng ký nhiệm vụ Quý</span>
+            </div>
+            <div className="flex items-center gap-2">
+              <CheckCircle2 className="w-4 h-4 text-emerald-300 shrink-0" />
+              <span>Theo dõi tiến độ, tự chấm điểm &amp; nộp minh chứng</span>
+            </div>
+            <div className="flex items-center gap-2">
+              <CheckCircle2 className="w-4 h-4 text-emerald-300 shrink-0" />
+              <span>Xuất hồ sơ Word chuẩn &amp; Ký số điện tử lưu trữ</span>
+            </div>
+          </div>
+        </div>
+
+        {/* Cột phải - Form Đăng nhập */}
+        <div className="md:col-span-7 p-8 sm:p-10 flex flex-col justify-center">
+          <div className="mb-7">
+            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-sky-50 text-[#0B4F8A] text-xs font-bold border border-sky-100 mb-3">
+              <Calendar className="w-3.5 h-3.5" /> Năm công tác 2027
+            </span>
+            <h2 className="text-2xl font-extrabold text-slate-900">Đăng nhập hệ thống</h2>
+            <p className="text-sm text-slate-500 mt-1">
+              Sử dụng tài khoản và mật khẩu do Quản trị nhà trường cấp để truy cập.
+            </p>
+          </div>
+
+          <form onSubmit={handleSubmit} className="space-y-4">
+            <div>
+              <label className="block text-xs font-bold text-slate-700 uppercase tracking-wide mb-1.5">
+                Tên đăng nhập
+              </label>
+              <input
+                type="text"
+                required
+                value={username}
+                onChange={(e) => setUsername(e.target.value)}
+                placeholder="Nhập tài khoản (VD: dung.ht)"
+                className="w-full px-4 py-3 rounded-xl border border-slate-300 focus:border-[#0B4F8A] focus:ring-2 focus:ring-sky-200 outline-none text-sm font-medium text-slate-800 transition-all"
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-bold text-slate-700 uppercase tracking-wide mb-1.5">
+                Mật khẩu
+              </label>
+              <input
+                type="password"
+                required
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                placeholder="Nhập mật khẩu"
+                className="w-full px-4 py-3 rounded-xl border border-slate-300 focus:border-[#0B4F8A] focus:ring-2 focus:ring-sky-200 outline-none text-sm font-medium text-slate-800 transition-all"
+              />
+            </div>
+
+            {error && (
+              <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-semibold flex items-center gap-2">
+                <AlertCircle className="w-4 h-4 shrink-0" />
+                <span>{error}</span>
+              </div>
+            )}
+
+            <button
+              type="submit"
+              className="w-full py-3.5 bg-gradient-to-r from-[#0B4F8A] to-[#126BB8] hover:from-[#094173] hover:to-[#0E5B9E] text-white font-bold text-sm rounded-xl shadow-lg shadow-sky-900/20 transition-all flex items-center justify-center gap-2"
+            >
+              <KeyRound className="w-4 h-4" />
+              Đăng nhập vào hệ thống
+            </button>
+          </form>
+
+          <div className="mt-8 pt-5 border-t border-slate-100 text-xs text-slate-400 text-center">
+            Quản trị chung: <strong className="text-slate-600">Huỳnh Trí Dũng (Hiệu trưởng)</strong> • Trợ lý:{' '}
+            <strong className="text-slate-600">Nguyễn Văn Trường (Thư ký)</strong>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ============================================================================
+// 5. COMPONENT CHÍNH - APP
+// ============================================================================
+
+export default function App() {
+  // --- State dữ liệu (đồng bộ localStorage) ---
+  const [staff, setStaff] = useState(() => {
+    try {
+      const saved = localStorage.getItem(STORAGE_KEYS.STAFF);
+      return saved ? JSON.parse(saved) : INITIAL_STAFF;
+    } catch {
+      return INITIAL_STAFF;
+    }
+  });
+
+  const [tasks, setTasks] = useState(() => {
+    try {
+      const saved = localStorage.getItem(STORAGE_KEYS.TASKS);
+      return saved ? JSON.parse(saved) : INITIAL_TASKS;
+    } catch {
+      return INITIAL_TASKS;
+    }
+  });
+
+  const [regConfig, setRegConfig] = useState(() => {
+    try {
+      const saved = localStorage.getItem(STORAGE_KEYS.REG_CONFIG);
+      return saved ? JSON.parse(saved) : INITIAL_REG_CONFIG;
+    } catch {
+      return INITIAL_REG_CONFIG;
+    }
+  });
+
+  const [signedDocs, setSignedDocs] = useState(() => {
+    try {
+      const saved = localStorage.getItem(STORAGE_KEYS.SIGNED_DOCS);
+      return saved ? JSON.parse(saved) : INITIAL_SIGNED_DOCS;
+    } catch {
+      return INITIAL_SIGNED_DOCS;
+    }
+  });
+
+  const [userSignatures, setUserSignatures] = useState(() => {
+    try {
+      const saved = localStorage.getItem(STORAGE_KEYS.USER_SIGNATURES);
+      return saved ? JSON.parse(saved) : {};
+    } catch {
+      return {};
+    }
+  });
+
+  const [customLogo, setCustomLogo] = useState(() => {
+    try {
+      return localStorage.getItem(STORAGE_KEYS.CUSTOM_LOGO) || '';
+    } catch {
+      return '';
+    }
+  });
+
+  const [currentUserId, setCurrentUserId] = useState(() => {
+    try {
+      return localStorage.getItem(STORAGE_KEYS.AUTH_USER) || '';
+    } catch {
+      return '';
+    }
+  });
+
+  // --- State giao diện & điều hướng ---
+  const [activeTab, setActiveTab] = useState('dashboard'); // dashboard | register | my_tasks | team_members | lookup | staff
+  const [selectedPeriod, setSelectedPeriod] = useState('Q1-2027');
+  const [toast, setToast] = useState(null);
+
+  // Modals
+  const [taskModalState, setTaskModalState] = useState(null); // { mode: 'REGISTER' | 'ASSIGN' | 'EDIT', task?: obj, targetStaffId?: string }
+  const [progressModalTask, setProgressModalTask] = useState(null);
+  const [wordPreviewData, setWordPreviewData] = useState(null); // { personId, period }
+  const [showSignModal, setShowSignModal] = useState(false);
+  const [teamLeaderSignTarget, setTeamLeaderSignTarget] = useState(null); // { person, period }
+  const [showRegConfigModal, setShowRegConfigModal] = useState(false);
+  const [staffModalState, setStaffModalState] = useState(null); // { mode: 'ADD' | 'EDIT', member?: obj }
+  const [deleteConfirm, setDeleteConfirm] = useState(null); // { type: 'TASK' | 'STAFF', id, label }
+
+  // Tra cứu cá nhân
+  const [lookupQuery, setLookupQuery] = useState('');
+  const [lookupTeamFilter, setLookupTeamFilter] = useState('ALL');
+  const [selectedLookupId, setSelectedLookupId] = useState('');
+
+  // Form đăng ký trực tiếp trong tab "Đăng ký nhiệm vụ"
+  const [quickRegForm, setQuickRegForm] = useState({
+    title: '',
+    quantity: '',
+    quality: '',
+    deadline: '',
+  });
+
+  // --- Lưu trữ tự động ---
+  useEffect(() => {
+    try { localStorage.setItem(STORAGE_KEYS.STAFF, JSON.stringify(staff)); } catch {}
+  }, [staff]);
+  useEffect(() => {
+    try { localStorage.setItem(STORAGE_KEYS.TASKS, JSON.stringify(tasks)); } catch {}
+  }, [tasks]);
+  useEffect(() => {
+    try { localStorage.setItem(STORAGE_KEYS.REG_CONFIG, JSON.stringify(regConfig)); } catch {}
+  }, [regConfig]);
+  useEffect(() => {
+    try { localStorage.setItem(STORAGE_KEYS.SIGNED_DOCS, JSON.stringify(signedDocs)); } catch {}
+  }, [signedDocs]);
+  useEffect(() => {
+    try { localStorage.setItem(STORAGE_KEYS.USER_SIGNATURES, JSON.stringify(userSignatures)); } catch {}
+  }, [userSignatures]);
+  useEffect(() => {
+    try {
+      if (customLogo) localStorage.setItem(STORAGE_KEYS.CUSTOM_LOGO, customLogo);
+      else localStorage.removeItem(STORAGE_KEYS.CUSTOM_LOGO);
+    } catch {}
+  }, [customLogo]);
+  useEffect(() => {
+    try {
+      if (currentUserId) localStorage.setItem(STORAGE_KEYS.AUTH_USER, currentUserId);
+      else localStorage.removeItem(STORAGE_KEYS.AUTH_USER);
+    } catch {}
+  }, [currentUserId]);
+
+  const showToast = (msg, type = 'success') => {
+    setToast({ msg, type });
+    setTimeout(() => setToast(null), 3500);
+  };
+
+  // --- Dữ liệu dẫn xuất (tất cả useMemo đặt cố định trên cùng, không return sớm) ---
+  const currentUser = useMemo(
+    () => staff.find((s) => s.id === currentUserId) || null,
+    [staff, currentUserId]
+  );
+
+  const currentRegCfg = useMemo(
+    () => regConfig[selectedPeriod] || { startDate: '', endDate: '', manualLocked: true },
+    [regConfig, selectedPeriod]
+  );
+
+  const regStatus = useMemo(() => getRegistrationStatusLabel(currentRegCfg), [currentRegCfg]);
+  const isRegOpenNow = useMemo(() => isRegistrationOpen(currentRegCfg), [currentRegCfg]);
+
+  const periodTasks = useMemo(
+    () => tasks.filter((t) => t.period === selectedPeriod),
+    [tasks, selectedPeriod]
+  );
+
+  const myTasks = useMemo(() => {
+    if (!currentUser) return [];
+    return periodTasks.filter((t) => t.staffId === currentUser.id);
+  }, [periodTasks, currentUser]);
+
+  const mySignedKey = currentUser ? `${selectedPeriod}_${currentUser.id}` : '';
+  const mySignedInfo = mySignedKey ? signedDocs[mySignedKey] || null : null;
+
+  const teamMembersList = useMemo(() => {
+    if (!currentUser || !currentUser.team) return [];
+    return staff.filter((s) => s.team === currentUser.team && s.id !== currentUser.id);
+  }, [staff, currentUser]);
+
+  const filteredLookupStaff = useMemo(() => {
+    const q = removeAccents(lookupQuery.trim());
+    return staff.filter((s) => {
+      if (lookupTeamFilter !== 'ALL' && s.team !== lookupTeamFilter) return false;
+      if (!q) return true;
+      return (
+        removeAccents(s.name).includes(q) ||
+        removeAccents(s.position).includes(q) ||
+        removeAccents(s.team || '').includes(q) ||
+        removeAccents(s.username).includes(q)
+      );
+    });
+  }, [staff, lookupQuery, lookupTeamFilter]);
+
+  const activeLookupPerson = useMemo(() => {
+    if (selectedLookupId) {
+      const found = staff.find((s) => s.id === selectedLookupId);
+      if (found) return found;
+    }
+    return filteredLookupStaff[0] || null;
+  }, [staff, selectedLookupId, filteredLookupStaff]);
+
+  const lookupPersonTasks = useMemo(() => {
+    if (!activeLookupPerson) return [];
+    return periodTasks.filter((t) => t.staffId === activeLookupPerson.id);
+  }, [periodTasks, activeLookupPerson]);
+
+  const dashboardStats = useMemo(() => {
+    const total = periodTasks.length;
+    const avgProgress = total
+      ? Math.round(periodTasks.reduce((acc, t) => acc + (Number(t.progress) || 0), 0) / total)
+      : 0;
+    const avgScore = total
+      ? Math.round(periodTasks.reduce((acc, t) => acc + (Number(t.selfScore) || 0), 0) / total)
+      : 0;
+    const signedCount = staff.filter((s) => Boolean(signedDocs[`${selectedPeriod}_${s.id}`]?.signedAt)).length;
+    return { total, avgProgress, avgScore, signedCount };
+  }, [periodTasks, staff, signedDocs, selectedPeriod]);
+
+  // --- Handlers nghiệp vụ ---
+  const handleLogin = (user) => {
+    setCurrentUserId(user.id);
+    setActiveTab('dashboard');
+    showToast(`Chào mừng ${user.name} đăng nhập hệ thống!`);
+  };
+
+  const handleLogout = () => {
+    setCurrentUserId('');
+    setActiveTab('dashboard');
+  };
+
+  const handleLogoUpload = (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      setCustomLogo(reader.result);
+      showToast('Đã cập nhật Logo Trường TH&THCS Vĩnh Gia 2!');
+    };
+    reader.readAsDataURL(file);
+    e.target.value = '';
+  };
+
+  const handleQuickRegisterSubmit = (e) => {
+    e.preventDefault();
+    if (!currentUser) return;
+    if (!isRegOpenNow) {
+      showToast('Kỳ này đã khóa hoặc hết thời gian đăng ký nhiệm vụ!', 'error');
+      return;
+    }
+    if (!quickRegForm.title.trim()) return;
+    const newTask = {
+      id: `t-${Date.now()}`,
+      period: selectedPeriod,
+      staffId: currentUser.id,
+      title: quickRegForm.title.trim(),
+      quantity: quickRegForm.quantity.trim() || 'Theo định mức vị trí',
+      quality: quickRegForm.quality.trim() || 'Đạt yêu cầu trở lên',
+      deadline: quickRegForm.deadline || '',
+      progress: 0,
+      selfScore: 0,
+      completionLevel: 'Đang thực hiện',
+      managementResult: '',
+      evidences: [],
+      source: 'SELF_REGISTERED',
+      assignedByName: '',
+      updatedAt: formatDateVN(new Date()),
+    };
+    setTasks((prev) => [newTask, ...prev]);
+    setQuickRegForm({ title: '', quantity: '', quality: '', deadline: '' });
+    showToast('Đã đăng ký nhiệm vụ thành công!');
+  };
+
+  const handleSaveTaskModal = (payload) => {
+    const todayStr = formatDateVN(new Date());
+    if (taskModalState.mode === 'EDIT' && taskModalState.task) {
+      setTasks((prev) =>
+        prev.map((t) =>
+          t.id === taskModalState.task.id
+            ? { ...t, ...payload, updatedAt: todayStr }
+            : t
+        )
+      );
+      showToast('Đã cập nhật nhiệm vụ!');
+    } else {
+      const isAssign = taskModalState.mode === 'ASSIGN';
+      const newTask = {
+        id: `t-${Date.now()}`,
+        period: selectedPeriod,
+        staffId: isAssign ? payload.staffId : currentUser.id,
+        title: payload.title,
+        quantity: payload.quantity,
+        quality: payload.quality,
+        deadline: payload.deadline,
+        progress: 0,
+        selfScore: 0,
+        completionLevel: 'Đang thực hiện',
+        managementResult: '',
+        evidences: [],
+        source: isAssign ? 'ASSIGNED' : 'SELF_REGISTERED',
+        assignedByName: isAssign ? `${currentUser.name} (${currentUser.position})` : '',
+        updatedAt: todayStr,
+      };
+      setTasks((prev) => [newTask, ...prev]);
+      showToast(isAssign ? 'Đã giao thêm nhiệm vụ thành công!' : 'Đã đăng ký nhiệm vụ mới!');
+    }
+    setTaskModalState(null);
+  };
+
+  const handleUpdateTaskInline = (taskId, patch) => {
+    const todayStr = formatDateVN(new Date());
+    setTasks((prev) =>
+      prev.map((t) => (t.id === taskId ? { ...t, ...patch, updatedAt: todayStr } : t))
+    );
+  };
+
+  const handleSaveProgressModal = (taskId, data) => {
+    handleUpdateTaskInline(taskId, data);
+    setProgressModalTask(null);
+    showToast('Đã cập nhật tiến độ, điểm tự chấm và minh chứng!');
+  };
+
+  const handleCompleteDigitalSign = ({ fileName, method, signatureImage }) => {
+    if (!currentUser) return;
+    const nowStr = formatDateTimeVN(new Date());
+    if (signatureImage) {
+      setUserSignatures((prev) => ({ ...prev, [currentUser.id]: signatureImage }));
+    }
+    setSignedDocs((prev) => ({
+      ...prev,
+      [mySignedKey]: {
+        ...(prev[mySignedKey] || {}),
+        signedAt: nowStr,
+        fileName,
+        method,
+        signatureImage: signatureImage || prev[mySignedKey]?.signatureImage || '',
+      },
+    }));
+    setShowSignModal(false);
+    showToast('Đã chèn chữ ký, ký số & lưu hồ sơ đăng ký nhiệm vụ thành công!');
+  };
+
+  const handleTeamLeaderSignConfirm = ({ signatureImage }) => {
+    if (!currentUser || !teamLeaderSignTarget) return;
+    const { person: targetPerson, period: periodId } = teamLeaderSignTarget;
+    const key = `${periodId}_${targetPerson.id}`;
+    const nowStr = formatDateTimeVN(new Date());
+    if (signatureImage) {
+      setUserSignatures((prev) => ({ ...prev, [currentUser.id]: signatureImage }));
+    }
+    setSignedDocs((prev) => ({
+      ...prev,
+      [key]: {
+        ...(prev[key] || {}),
+        teamLeaderSign: {
+          signerName: currentUser.name,
+          signerPosition: currentUser.position,
+          team: currentUser.team || targetPerson.team || '',
+          signedAt: nowStr,
+          signatureImage: signatureImage || prev[key]?.teamLeaderSign?.signatureImage || '',
+        },
+      },
+    }));
+    setTeamLeaderSignTarget(null);
+    showToast(`Đã ký xác nhận bản đăng ký cho tổ viên ${targetPerson.name}!`);
+  };
+
+  const handleSaveStaff = (formData) => {
+    if (staffModalState.mode === 'EDIT' && staffModalState.member) {
+      setStaff((prev) =>
+        prev.map((s) => (s.id === staffModalState.member.id ? { ...s, ...formData } : s))
+      );
+      showToast('Đã cập nhật thông tin viên chức!');
+    } else {
+      const exists = staff.some(
+        (s) => s.username.toLowerCase() === formData.username.trim().toLowerCase()
+      );
+      if (exists) {
+        showToast('Tên đăng nhập đã tồn tại, vui lòng chọn tên khác!', 'error');
+        return;
+      }
+      const newMember = {
+        ...formData,
+        id: `st-${Date.now()}`,
+      };
+      setStaff((prev) => [...prev, newMember]);
+      showToast(`Đã thêm thành viên ${newMember.name} vào ${newMember.team}!`);
+    }
+    setStaffModalState(null);
+  };
+
+  const handleConfirmDelete = () => {
+    if (!deleteConfirm) return;
+    if (deleteConfirm.type === 'TASK') {
+      setTasks((prev) => prev.filter((t) => t.id !== deleteConfirm.id));
+      showToast('Đã xóa nhiệm vụ!');
+    } else if (deleteConfirm.type === 'STAFF') {
+      setStaff((prev) => prev.filter((s) => s.id !== deleteConfirm.id));
+      showToast('Đã xóa thành viên khỏi hệ thống!');
+    }
+    setDeleteConfirm(null);
+  };
+
+  const handleCopyCredentials = (member) => {
+    const text = `KPI Trường TH&THCS Vĩnh Gia 2\nHọ tên: ${member.name}\nTổ: ${member.team || ''}\nTài khoản: ${member.username}\nMật khẩu: ${member.password}`;
+    if (navigator.clipboard) {
+      navigator.clipboard.writeText(text).catch(() => {});
+    }
+    showToast(`Đã chép TK/MK của ${member.name} để gửi Zalo!`);
+  };
+
+  const handleResetPassword = (member) => {
+    setStaff((prev) =>
+      prev.map((s) => (s.id === member.id ? { ...s, password: '123456' } : s))
+    );
+    showToast(`Đã đặt lại mật khẩu của ${member.name} về 123456!`);
+  };
+
+  // --- Quyền của user hiện tại ---
+  const currentIsAdmin = isAdminUser(currentUser);
+  const currentCanAssign = canAssignExtraTasks(currentUser);
+  const currentIsTeamLeader = isTeamLeaderUser(currentUser);
+  const currentCanLookup =
+    currentIsAdmin || (currentUser && ['HT', 'PHT', 'TT', 'TPCM'].includes(currentUser.position));
+
+  // Dữ liệu live cho modal Xem trước Word
+  const liveWordPreview = useMemo(() => {
+    if (!wordPreviewData) return null;
+    const person = staff.find((s) => s.id === wordPreviewData.personId);
+    if (!person) return null;
+    const pTasks = tasks.filter(
+      (t) => t.period === wordPreviewData.period && t.staffId === person.id
+    );
+    const sInfo = signedDocs[`${wordPreviewData.period}_${person.id}`] || null;
+    return {
+      person,
+      period: wordPreviewData.period,
+      tasks: pTasks,
+      signedInfo: sInfo,
+    };
+  }, [wordPreviewData, staff, tasks, signedDocs]);
+
+  const lookupSignedInfo = activeLookupPerson
+    ? signedDocs[`${selectedPeriod}_${activeLookupPerson.id}`] || null
+    : null;
+
+  // ============================================================================
+  // RENDER CHÍNH (KHÔNG RETURN SỚM ĐỂ ĐẢM BẢO RULES OF HOOKS)
+  // ============================================================================
+
+  return !currentUser ? (
+    <LoginScreen staff={staff} customLogo={customLogo} onLogin={handleLogin} />
+  ) : (
+    <div className="min-h-screen bg-slate-50 text-slate-800 flex flex-col">
+      {/* TOAST THÔNG BÁO */}
+      {toast && (
+        <div
+          className={`fixed top-4 right-4 z-[100] px-4 py-3 rounded-2xl shadow-xl border text-xs font-bold flex items-center gap-2 animate-bounce ${
+            toast.type === 'error'
+              ? 'bg-rose-600 text-white border-rose-500'
+              : 'bg-emerald-600 text-white border-emerald-500'
+          }`}
+        >
+          {toast.type === 'error' ? <AlertCircle className="w-4 h-4" /> : <CheckCircle2 className="w-4 h-4" />}
+          <span>{toast.msg}</span>
+        </div>
+      )}
+
+      {/* HEADER TRÊN CÙNG */}
+      <header className="sticky top-0 z-30 bg-white/95 backdrop-blur-md border-b border-slate-200/80 shadow-xs">
+        <div className="max-w-7xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+          {/* Logo & Tên trường */}
+          <div className="flex items-center gap-3 min-w-0">
+            <SchoolLogo customLogo={customLogo} size={46} />
+            <div className="min-w-0">
+              <h1 className="text-sm sm:text-base font-extrabold text-[#0B4F8A] truncate">
+                KPI viên chức – Trường TH&amp;THCS Vĩnh Gia 2
+              </h1>
+              <div className="flex items-center gap-2 flex-wrap text-[11px] text-slate-500">
+                <span className="font-semibold text-slate-700">{currentUser.name}</span>
+                <span>•</span>
+                <span className="text-[#0B4F8A] font-semibold">{getRoleLabel(currentUser)}</span>
+                {currentUser.team && (
+                  <>
+                    <span>•</span>
+                    <span className="px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 font-medium">
+                      {currentUser.team}
+                    </span>
+                  </>
+                )}
+              </div>
+            </div>
+          </div>
+
+          {/* Bộ chọn Quý + Trạng thái đăng ký + Nút hành động */}
+          <div className="flex items-center gap-2 flex-wrap">
+            <select
+              value={selectedPeriod}
+              onChange={(e) => setSelectedPeriod(e.target.value)}
+              className="px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 text-xs font-bold text-[#0B4F8A] outline-none focus:border-[#0B4F8A]"
+            >
+              {PERIODS.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.label}
+                </option>
+              ))}
+            </select>
+
+            <span
+              className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-[11px] font-bold border ${regStatus.color}`}
+            >
+              {regStatus.open ? <Unlock className="w-3.5 h-3.5" /> : <Lock className="w-3.5 h-3.5" />}
+              {regStatus.text}
+            </span>
+
+            {currentIsAdmin && (
+              <>
+                <button
+                  onClick={() => setShowRegConfigModal(true)}
+                  className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 text-xs font-bold transition-colors"
+                >
+                  <Settings className="w-3.5 h-3.5" />
+                  <span className="hidden sm:inline">Cấu hình hạn ĐK</span>
+                </button>
+                <label className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold cursor-pointer transition-colors">
+                  <ImageIcon className="w-3.5 h-3.5" />
+                  <span className="hidden md:inline">Logo</span>
+                  <input type="file" accept="image/*" className="hidden" onChange={handleLogoUpload} />
+                </label>
+              </>
+            )}
+
+            <button
+              onClick={handleLogout}
+              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-bold transition-colors"
+              title="Đăng xuất"
+            >
+              <LogOut className="w-3.5 h-3.5" />
+              <span className="hidden sm:inline">Đăng xuất</span>
+            </button>
+          </div>
+        </div>
+
+        {/* THANH ĐIỀU HƯỚNG TAB */}
+        <div className="max-w-7xl mx-auto px-4 border-t border-slate-100 flex items-center gap-1 overflow-x-auto no-scrollbar">
+          {[
+            { id: 'dashboard', label: 'Tổng quan', icon: LayoutDashboard, show: true },
+            { id: 'register', label: 'Đăng ký nhiệm vụ', icon: FilePlus2, show: true },
+            { id: 'my_tasks', label: 'Nhiệm vụ của tôi', icon: ClipboardList, show: true },
+            {
+              id: 'team_members',
+              label: `Tổ viên (${currentUser.team || 'Tổ'})`,
+              icon: ShieldCheck,
+              show: currentIsTeamLeader,
+            },
+            { id: 'lookup', label: 'Tra cứu & Theo dõi Cá nhân', icon: Search, show: currentCanLookup },
+            { id: 'staff', label: 'Nhân sự & Vị trí', icon: Users, show: currentIsAdmin },
+          ]
+            .filter((t) => t.show)
+            .map((tab) => {
+              const Icon = tab.icon;
+              const active = activeTab === tab.id;
+              return (
+                <button
+                  key={tab.id}
+                  onClick={() => setActiveTab(tab.id)}
+                  className={`inline-flex items-center gap-2 px-4 py-3 text-xs font-bold border-b-2 whitespace-nowrap transition-all ${
+                    active
+                      ? 'border-[#0B4F8A] text-[#0B4F8A] bg-sky-50/50'
+                      : 'border-transparent text-slate-500 hover:text-slate-800 hover:bg-slate-50'
+                  }`}
+                >
+                  <Icon className="w-4 h-4" />
+                  {tab.label}
+                </button>
+              );
+            })}
+        </div>
+      </header>
+
+      {/* NỘI DUNG CHÍNH */}
+      <main className="max-w-7xl w-full mx-auto px-4 py-6 flex-1 space-y-6">
+        {/* ================================================================ */}
+        {/* TAB 1: TỔNG QUAN (DASHBOARD) */}
+        {/* ================================================================ */}
+        {activeTab === 'dashboard' && (
+          <div className="space-y-6">
+            {/* Banner chào mừng */}
+            <div className="bg-gradient-to-r from-[#0B4F8A] via-[#1062AA] to-[#1D7AC9] rounded-3xl p-6 text-white shadow-lg shadow-sky-900/10 flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
+              <div>
+                <p className="text-xs font-bold uppercase tracking-wider text-sky-200">
+                  Kỳ công tác: {PERIODS.find((p) => p.id === selectedPeriod)?.label}
+                </p>
+                <h2 className="text-xl sm:text-2xl font-extrabold mt-1">
+                  Xin chào, {currentUser.name}!
+                </h2>
+                <p className="text-xs sm:text-sm text-sky-100 mt-1">
+                  Thời gian đăng ký nhiệm vụ:{' '}
+                  <strong>
+                    {currentRegCfg.startDate ? formatDateTimeVN(currentRegCfg.startDate) : 'Chưa đặt'} –{' '}
+                    {currentRegCfg.endDate ? formatDateTimeVN(currentRegCfg.endDate) : 'Chưa đặt'}
+                  </strong>
+                </p>
+              </div>
+              <div className="flex items-center gap-2 flex-wrap">
+                <button
+                  onClick={() => setActiveTab('register')}
+                  className="inline-flex items-center gap-2 px-4 py-2.5 bg-white text-[#0B4F8A] hover:bg-sky-50 rounded-xl text-xs font-extrabold shadow-sm transition-colors"
+                >
+                  <FilePlus2 className="w-4 h-4" />
+                  Vào mục Đăng ký nhiệm vụ
+                </button>
+                {currentCanAssign && (
+                  <button
+                    onClick={() => setTaskModalState({ mode: 'ASSIGN' })}
+                    className="inline-flex items-center gap-2 px-4 py-2.5 bg-amber-400 hover:bg-amber-300 text-slate-900 rounded-xl text-xs font-extrabold shadow-sm transition-colors"
+                  >
+                    <Plus className="w-4 h-4" />
+                    Giao thêm việc
+                  </button>
+                )}
+              </div>
+            </div>
+
+            {/* 4 Thẻ thống kê KPI */}
+            <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+              <div className="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-xs">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-bold text-slate-500">Tổng đầu việc ({selectedPeriod})</span>
+                  <ClipboardList className="w-5 h-5 text-[#0B4F8A]" />
+                </div>
+                <p className="text-3xl font-extrabold text-slate-900 mt-2">{dashboardStats.total}</p>
+                <p className="text-[11px] text-slate-500 mt-1">Của toàn trường trong kỳ</p>
+              </div>
+
+              <div className="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-xs">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-bold text-slate-500">Tiến độ trung bình</span>
+                  <Clock className="w-5 h-5 text-emerald-600" />
+                </div>
+                <p className="text-3xl font-extrabold text-emerald-600 mt-2">{dashboardStats.avgProgress}%</p>
+                <div className="w-full bg-slate-100 h-2 rounded-full mt-2 overflow-hidden">
+                  <div
+                    className="bg-emerald-500 h-full rounded-full transition-all"
+                    style={{ width: `${dashboardStats.avgProgress}%` }}
+                  />
+                </div>
+              </div>
+
+              <div className="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-xs">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-bold text-slate-500">Điểm tự chấm TB</span>
+                  <Award className="w-5 h-5 text-amber-500" />
+                </div>
+                <p className="text-3xl font-extrabold text-amber-600 mt-2">
+                  {dashboardStats.avgScore}
+                  <span className="text-sm font-bold text-slate-400">/100</span>
+                </p>
+                <p className="text-[11px] text-slate-500 mt-1">Viên chức tự đánh giá tiến độ</p>
+              </div>
+
+              <div className="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-xs">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-bold text-slate-500">Hồ sơ đã ký số</span>
+                  <FileSignature className="w-5 h-5 text-indigo-600" />
+                </div>
+                <p className="text-3xl font-extrabold text-indigo-600 mt-2">
+                  {dashboardStats.signedCount}
+                  <span className="text-sm font-bold text-slate-400">/{staff.length}</span>
+                </p>
+                <p className="text-[11px] text-slate-500 mt-1">Viên chức đã ký nộp bản Word</p>
+              </div>
+            </div>
+
+            {/* Thống kê theo 3 Nhóm vị trí việc làm */}
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+              {Object.values(JOB_GROUPS).map((grp) => {
+                const grpStaffIds = staff.filter((s) => s.group === grp.id).map((s) => s.id);
+                const grpTasks = periodTasks.filter((t) => grpStaffIds.includes(t.staffId));
+                const avgP = grpTasks.length
+                  ? Math.round(grpTasks.reduce((a, b) => a + (b.progress || 0), 0) / grpTasks.length)
+                  : 0;
+                return (
+                  <div key={grp.id} className="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-xs space-y-3">
+                    <div className="flex items-center justify-between">
+                      <span className={`px-2.5 py-1 rounded-lg text-xs font-bold border ${grp.badgeClass}`}>
+                        {grp.label}
+                      </span>
+                      <span className="text-xs font-bold text-slate-500">{grpStaffIds.length} nhân sự</span>
+                    </div>
+                    <div className="flex items-end justify-between">
+                      <div>
+                        <p className="text-2xl font-extrabold text-slate-900">{grpTasks.length}</p>
+                        <p className="text-[11px] text-slate-500">đầu công việc trong kỳ</p>
+                      </div>
+                      <div className="text-right">
+                        <p className="text-lg font-extrabold text-[#0B4F8A]">{avgP}%</p>
+                        <p className="text-[11px] text-slate-500">tiến độ TB</p>
+                      </div>
+                    </div>
+                    <div className="w-full h-2 bg-slate-100 rounded-full overflow-hidden">
+                      <div className="h-full bg-[#0B4F8A] rounded-full" style={{ width: `${avgP}%` }} />
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        )}
+
+        {/* ================================================================ */}
+        {/* TAB 2: ĐĂNG KÝ NHIỆM VỤ (CHO MỌI CÁ NHÂN) */}
+        {/* ================================================================ */}
+        {activeTab === 'register' && (
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+            {/* Cột trái: Form đăng ký nhiệm vụ trực tiếp */}
+            <div className="lg:col-span-5 space-y-4">
+              <div className="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
+                <div className="px-5 py-4 bg-gradient-to-r from-[#0B4F8A] to-[#126BB8] text-white flex items-center justify-between">
+                  <div className="flex items-center gap-2">
+                    <FilePlus2 className="w-5 h-5" />
+                    <h3 className="font-bold text-sm">Phiếu Đăng ký Nhiệm vụ ({selectedPeriod})</h3>
+                  </div>
+                  <span className="text-[11px] bg-white/20 px-2 py-0.5 rounded-lg font-bold">
+                    {currentUser.position}
+                  </span>
+                </div>
+
+                <div className="p-5 space-y-4">
+                  {!isRegOpenNow ? (
+                    <div className="p-4 rounded-2xl bg-rose-50 border border-rose-200 text-rose-800 space-y-3">
+                      <div className="flex items-start gap-2.5">
+                        <Lock className="w-5 h-5 text-rose-600 shrink-0 mt-0.5" />
+                        <div className="text-xs leading-relaxed">
+                          <p className="font-extrabold text-sm">Kỳ {selectedPeriod} đã đóng/khóa đăng ký!</p>
+                          <p className="mt-1">
+                            Bạn không thể đăng ký thêm nhiệm vụ mới trong kỳ này. Hãy xuất file Word &amp; Ký số lưu hồ sơ, hoặc cập nhật tiến độ và minh chứng.
+                          </p>
+                        </div>
+                      </div>
+                      {selectedPeriod !== 'Q2-2027' && (
+                        <button
+                          onClick={() => setSelectedPeriod('Q2-2027')}
+                          className="w-full py-2 bg-white hover:bg-rose-100 text-rose-700 border border-rose-300 rounded-xl text-xs font-bold transition-colors"
+                        >
+                          Chuyển nhanh sang Quý II / 2027 (Đang mở ĐK) →
+                        </button>
+                      )}
+                    </div>
+                  ) : (
+                    <>
+                      {/* Gợi ý đầu việc mẫu theo vị trí */}
+                      {(TASK_TEMPLATES[currentUser.position] || []).length > 0 && (
+                        <div className="space-y-2">
+                          <p className="text-[11px] font-extrabold uppercase text-slate-500 flex items-center gap-1">
+                            <Sparkles className="w-3.5 h-3.5 text-amber-500" />
+                            Chọn nhanh đầu việc mẫu ({POSITION_FULL_NAMES[currentUser.position] || currentUser.position})
+                          </p>
+                          <div className="space-y-1.5">
+                            {(TASK_TEMPLATES[currentUser.position] || []).map((tpl, i) => (
+                              <button
+                                key={i}
+                                type="button"
+                                onClick={() =>
+                                  setQuickRegForm((prev) => ({
+                                    ...prev,
+                                    title: tpl.title,
+                                    quantity: tpl.quantity,
+                                    quality: tpl.quality,
+                                  }))
+                                }
+                                className="w-full text-left p-2.5 rounded-xl bg-sky-50/70 hover:bg-sky-100 border border-sky-100 text-xs text-slate-700 transition-colors flex items-start justify-between gap-2"
+                              >
+                                <span className="font-medium leading-snug">{tpl.title}</span>
+                                <ChevronRight className="w-4 h-4 text-[#0B4F8A] shrink-0 mt-0.5" />
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+
+                      <form onSubmit={handleQuickRegisterSubmit} className="space-y-3 pt-2 border-t border-slate-100">
+                        <div>
+                          <label className="block text-xs font-bold text-slate-700 mb-1">
+                            Đầu công việc (Nhiệm vụ đăng ký) *
+                          </label>
+                          <textarea
+                            required
+                            rows={2}
+                            value={quickRegForm.title}
+                            onChange={(e) => setQuickRegForm({ ...quickRegForm, title: e.target.value })}
+                            placeholder="Nhập tên nhiệm vụ cụ thể trong Quý..."
+                            className="w-full px-3 py-2 rounded-xl border border-slate-300 focus:border-[#0B4F8A] outline-none text-xs"
+                          />
+                        </div>
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                          <div>
+                            <label className="block text-xs font-bold text-slate-700 mb-1">Số lượng (Định mức)</label>
+                            <input
+                              type="text"
+                              value={quickRegForm.quantity}
+                              onChange={(e) => setQuickRegForm({ ...quickRegForm, quantity: e.target.value })}
+                              placeholder="VD: 19 tiết/tuần, 02 chuyên đề..."
+                              className="w-full px-3 py-2 rounded-xl border border-slate-300 focus:border-[#0B4F8A] outline-none text-xs"
+                            />
+                          </div>
+                          <div>
+                            <label className="block text-xs font-bold text-slate-700 mb-1">Hạn hoàn thành</label>
+                            <input
+                              type="date"
+                              value={quickRegForm.deadline}
+                              onChange={(e) => setQuickRegForm({ ...quickRegForm, deadline: e.target.value })}
+                              className="w-full px-3 py-2 rounded-xl border border-slate-300 focus:border-[#0B4F8A] outline-none text-xs"
+                            />
+                          </div>
+                        </div>
+                        <div>
+                          <label className="block text-xs font-bold text-slate-700 mb-1">Chất lượng dự kiến</label>
+                          <input
+                            type="text"
+                            value={quickRegForm.quality}
+                            onChange={(e) => setQuickRegForm({ ...quickRegForm, quality: e.target.value })}
+                            placeholder="VD: Hoàn thành tốt, 100% đúng hạn..."
+                            className="w-full px-3 py-2 rounded-xl border border-slate-300 focus:border-[#0B4F8A] outline-none text-xs"
+                          />
+                        </div>
+                        <button
+                          type="submit"
+                          className="w-full py-2.5 bg-[#0B4F8A] hover:bg-[#083B69] text-white text-xs font-bold rounded-xl shadow-sm transition-colors flex items-center justify-center gap-2"
+                        >
+                          <Plus className="w-4 h-4" />
+                          Đăng ký nhiệm vụ vào bảng Quý
+                        </button>
+                      </form>
+                    </>
+                  )}
+                </div>
+              </div>
+
+              {/* Khối Hồ sơ Word & Ký số cá nhân */}
+              <div className="bg-white rounded-2xl border border-slate-200 shadow-xs p-5 space-y-3">
+                <div className="flex items-center justify-between">
+                  <h4 className="text-sm font-extrabold text-slate-800 flex items-center gap-2">
+                    <FileSignature className="w-4 h-4 text-emerald-600" />
+                    Hồ sơ Word &amp; Ký số ({selectedPeriod})
+                  </h4>
+                  {mySignedInfo?.signedAt && (
+                    <span className="px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 text-[11px] font-bold border border-emerald-200">
+                      Đã ký số
+                    </span>
+                  )}
+                </div>
+
+                {mySignedInfo?.signedAt ? (
+                  <p className="text-xs text-slate-600 bg-emerald-50/60 p-3 rounded-xl border border-emerald-100">
+                    File đã lưu: <strong className="text-[#0B4F8A]">{mySignedInfo.fileName}</strong> • Ký lúc:{' '}
+                    <strong>{mySignedInfo.signedAt}</strong>
+                  </p>
+                ) : (
+                  <p className="text-xs text-slate-500">
+                    Sau khi hoàn tất đăng ký nhiệm vụ, bạn có thể xem trước bản Word, tự đánh giá, tải minh chứng và ký số lưu hồ sơ.
+                  </p>
+                )}
+
+                <div className="flex flex-wrap gap-2">
+                  <button
+                    onClick={() => setWordPreviewData({ personId: currentUser.id, period: selectedPeriod })}
+                    className="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-2 bg-sky-50 hover:bg-sky-100 text-[#0B4F8A] text-xs font-bold rounded-xl border border-sky-200"
+                  >
+                    <Eye className="w-3.5 h-3.5" />
+                    Xem bản Word
+                  </button>
+                  <button
+                    onClick={() => {
+                      downloadWordFile({
+                        person: currentUser,
+                        period: selectedPeriod,
+                        tasks: myTasks,
+                        signedInfo: mySignedInfo,
+                      });
+                      showToast('Đã xuất file Word (.doc) thành công!');
+                    }}
+                    className="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold rounded-xl"
+                  >
+                    <Download className="w-3.5 h-3.5" />
+                    Xuất Word (.doc)
+                  </button>
+                  <button
+                    onClick={() => setShowSignModal(true)}
+                    className="w-full inline-flex items-center justify-center gap-1.5 px-3 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-xl shadow-xs"
+                  >
+                    <FileSignature className="w-4 h-4" />
+                    {mySignedInfo?.signedAt ? 'Cập nhật chữ ký / Ký số lại' : 'Ký số & Lưu hồ sơ'}
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            {/* Cột phải: Bảng nhiệm vụ đã đăng ký trong kỳ */}
+            <div className="lg:col-span-7 bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden flex flex-col">
+              <div className="px-5 py-4 border-b border-slate-100 flex items-center justify-between flex-wrap gap-2">
+                <div>
+                  <h3 className="font-extrabold text-sm text-slate-800">
+                    Danh sách nhiệm vụ của {currentUser.name} ({selectedPeriod})
+                  </h3>
+                  <p className="text-[11px] text-slate-500">
+                    Tổng cộng: <strong>{myTasks.length}</strong> nhiệm vụ
+                  </p>
+                </div>
+              </div>
+
+              <div className="overflow-x-auto flex-1">
+                <table className="w-full text-left border-collapse">
+                  <thead>
+                    <tr className="bg-slate-50 text-[11px] font-extrabold text-slate-600 uppercase border-b border-slate-200">
+                      <th className="py-3 px-3 text-center w-10">STT</th>
+                      <th className="py-3 px-3">Đầu công việc</th>
+                      <th className="py-3 px-3">Số lượng / Chất lượng</th>
+                      <th className="py-3 px-3 text-center">Ngày cập nhật</th>
+                      <th className="py-3 px-3 text-center">Thao tác</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100 text-xs">
+                    {myTasks.length === 0 ? (
+                      <tr>
+                        <td colSpan={5} className="py-10 text-center text-slate-400 italic">
+                          Chưa có nhiệm vụ nào được đăng ký trong {selectedPeriod}.
+                        </td>
+                      </tr>
+                    ) : (
+                      myTasks.map((t, idx) => (
+                        <tr key={t.id} className="hover:bg-sky-50/30">
+                          <td className="py-3 px-3 text-center font-bold text-slate-500">{idx + 1}</td>
+                          <td className="py-3 px-3">
+                            <p className="font-bold text-slate-800">{t.title}</p>
+                            <div className="flex items-center gap-2 mt-1 flex-wrap">
+                              {t.source === 'ASSIGNED' ? (
+                                <span className="px-2 py-0.5 rounded-md bg-purple-50 text-purple-700 border border-purple-200 text-[10px] font-bold">
+                                  Được giao thêm ({t.assignedByName})
+                                </span>
+                              ) : (
+                                <span className="px-2 py-0.5 rounded-md bg-sky-50 text-[#0B4F8A] border border-sky-200 text-[10px] font-bold">
+                                  Tự đăng ký
+                                </span>
+                              )}
+                              {t.deadline && (
+                                <span className="text-[10px] text-slate-500">Hạn: {formatIsoDateVN(t.deadline)}</span>
+                              )}
+                            </div>
+                          </td>
+                          <td className="py-3 px-3 text-[11px] text-slate-600 space-y-0.5">
+                            <div><strong>SL:</strong> {t.quantity}</div>
+                            <div><strong>CL:</strong> {t.quality}</div>
+                          </td>
+                          <td className="py-3 px-3 text-center text-[11px] font-semibold text-slate-600 whitespace-nowrap">
+                            {t.updatedAt || formatDateVN()}
+                          </td>
+                          <td className="py-3 px-3">
+                            <div className="flex items-center justify-center gap-1">
+                              <button
+                                onClick={() => setProgressModalTask(t)}
+                                className="p-1.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700"
+                                title="Cập nhật tiến độ & minh chứng"
+                              >
+                                <CheckCircle2 className="w-3.5 h-3.5" />
+                              </button>
+                              {isRegOpenNow && t.source !== 'ASSIGNED' && (
+                                <>
+                                  <button
+                                    onClick={() => setTaskModalState({ mode: 'EDIT', task: t })}
+                                    className="p-1.5 rounded-lg bg-sky-50 hover:bg-sky-100 text-[#0B4F8A]"
+                                    title="Sửa nhiệm vụ"
+                                  >
+                                    <Edit3 className="w-3.5 h-3.5" />
+                                  </button>
+                                  <button
+                                    onClick={() => setDeleteConfirm({ type: 'TASK', id: t.id, label: t.title })}
+                                    className="p-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-600"
+                                    title="Xóa nhiệm vụ"
+                                  >
+                                    <Trash2 className="w-3.5 h-3.5" />
+                                  </button>
+                                </>
+                              )}
+                            </div>
+                          </td>
+                        </tr>
+                      ))
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* ================================================================ */}
+        {/* TAB 3: NHIỆM VỤ CỦA TÔI (THEO DÕI TIẾN ĐỘ, TỰ CHẤM ĐIỂM & MINH CHỨNG) */}
+        {/* ================================================================ */}
+        {activeTab === 'my_tasks' && (
+          <div className="space-y-4">
+            <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div>
+                <h2 className="text-base font-extrabold text-slate-900">
+                  Theo dõi Tiến độ &amp; Tự đánh giá – {currentUser.name} ({selectedPeriod})
+                </h2>
+                {mySignedInfo?.signedAt ? (
+                  <p className="text-xs text-slate-600 mt-1">
+                    File lưu: <strong className="text-[#0B4F8A]">{mySignedInfo.fileName}</strong> • Ký lúc:{' '}
+                    <strong>{mySignedInfo.signedAt}</strong>
+                  </p>
+                ) : (
+                  <p className="text-xs text-slate-500 mt-1">
+                    Cập nhật % tiến độ, tự chấm điểm (thang 100), đính kèm ảnh/link minh chứng và ký số bản Word.
+                  </p>
+                )}
+              </div>
+              <div className="flex items-center gap-2 flex-wrap">
+                <button
+                  onClick={() => setWordPreviewData({ personId: currentUser.id, period: selectedPeriod })}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-sky-50 hover:bg-sky-100 text-[#0B4F8A] border border-sky-200 rounded-xl text-xs font-bold"
+                >
+                  <Eye className="w-4 h-4" />
+                  Xem trước bản Word
+                </button>
+                <button
+                  onClick={() => setShowSignModal(true)}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold shadow-xs"
+                >
+                  <FileSignature className="w-4 h-4" />
+                  Ký số / Nộp hồ sơ
+                </button>
+              </div>
+            </div>
+
+            {myTasks.length === 0 ? (
+              <div className="bg-white p-12 rounded-2xl border border-slate-200 text-center space-y-3">
+                <ClipboardList className="w-10 h-10 text-slate-300 mx-auto" />
+                <p className="text-sm font-bold text-slate-600">Chưa có nhiệm vụ nào trong {selectedPeriod}</p>
+                <button
+                  onClick={() => setActiveTab('register')}
+                  className="inline-flex items-center gap-1.5 px-4 py-2 bg-[#0B4F8A] text-white rounded-xl text-xs font-bold"
+                >
+                  <FilePlus2 className="w-4 h-4" />
+                  Đi tới mục Đăng ký nhiệm vụ
+                </button>
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                {myTasks.map((t, idx) => (
+                  <div key={t.id} className="bg-white p-5 rounded-2xl border border-slate-200 shadow-xs space-y-3 flex flex-col justify-between">
+                    <div className="space-y-2">
+                      <div className="flex items-start justify-between gap-2">
+                        <span className="text-xs font-extrabold text-[#0B4F8A]">#{idx + 1}</span>
+                        <div className="flex items-center gap-1.5 flex-wrap">
+                          {t.source === 'ASSIGNED' && (
+                            <span className="px-2 py-0.5 rounded-md bg-purple-50 text-purple-700 border border-purple-200 text-[10px] font-bold">
+                              Được giao thêm
+                            </span>
+                          )}
+                          <span className="px-2 py-0.5 rounded-md bg-slate-100 text-slate-600 text-[10px] font-bold">
+                            Cập nhật: {t.updatedAt || formatDateVN()}
+                          </span>
+                        </div>
+                      </div>
+                      <h3 className="font-extrabold text-sm text-slate-900 leading-snug">{t.title}</h3>
+                      <div className="text-xs text-slate-600 space-y-1 bg-slate-50 p-3 rounded-xl">
+                        <div><strong>Số lượng:</strong> {t.quantity}</div>
+                        <div><strong>Chất lượng:</strong> {t.quality}</div>
+                        <div><strong>Mức độ tự đánh giá:</strong> <span className="text-emerald-700 font-bold">{t.completionLevel || 'Đang thực hiện'}</span></div>
+                      </div>
+                    </div>
+
+                    <div className="space-y-2.5 pt-2 border-t border-slate-100">
+                      <div className="flex items-center justify-between text-xs font-bold">
+                        <span className="text-slate-600">Tiến độ: <strong className="text-[#0B4F8A]">{t.progress}%</strong></span>
+                        <span className="text-amber-600">Điểm tự chấm: <strong>{t.selfScore}/100</strong></span>
+                      </div>
+                      <div className="w-full h-2 bg-slate-100 rounded-full overflow-hidden">
+                        <div className="h-full bg-emerald-500 rounded-full transition-all" style={{ width: `${t.progress}%` }} />
+                      </div>
+                      <div className="flex items-center justify-between pt-1">
+                        <span className="text-[11px] text-slate-500">
+                          Minh chứng: <strong>{t.evidences?.length || 0}</strong> tệp/link
+                        </span>
+                        <button
+                          onClick={() => setProgressModalTask(t)}
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-[#0B4F8A] hover:bg-[#083B69] text-white text-xs font-bold rounded-xl transition-colors"
+                        >
+                          <Edit3 className="w-3.5 h-3.5" />
+                          Cập nhật tiến độ &amp; Minh chứng
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* ================================================================ */}
+        {/* TAB 4: TỔ VIÊN (DÀNH RIÊNG CHO TỔ TRƯỞNG XEM & KÝ XÁC NHẬN) */}
+        {/* ================================================================ */}
+        {activeTab === 'team_members' && currentIsTeamLeader && (
+          <div className="space-y-4">
+            <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div>
+                <h2 className="text-base font-extrabold text-slate-900 flex items-center gap-2">
+                  <ShieldCheck className="w-5 h-5 text-emerald-600" />
+                  Quản lý Bản đăng ký Tổ viên – {currentUser.team} ({selectedPeriod})
+                </h2>
+                <p className="text-xs text-slate-500 mt-1">
+                  Tổ trưởng xem chi tiết bản đăng ký nhiệm vụ của tổ viên, giao thêm việc khi cần và ký xác nhận điện tử.
+                </p>
+              </div>
+              <button
+                onClick={() => setTaskModalState({ mode: 'ASSIGN' })}
+                className="inline-flex items-center gap-1.5 px-4 py-2 bg-[#0B4F8A] hover:bg-[#083B69] text-white rounded-xl text-xs font-bold shadow-xs"
+              >
+                <Plus className="w-4 h-4" />
+                Giao thêm việc cho tổ viên
+              </button>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              {teamMembersList.length === 0 ? (
+                <div className="col-span-2 bg-white p-10 rounded-2xl border border-slate-200 text-center text-sm text-slate-400">
+                  Chưa có tổ viên nào thuộc {currentUser.team}.
+                </div>
+              ) : (
+                teamMembersList.map((member) => {
+                  const mTasks = periodTasks.filter((t) => t.staffId === member.id);
+                  const mSign = signedDocs[`${selectedPeriod}_${member.id}`] || null;
+                  const avgP = mTasks.length
+                    ? Math.round(mTasks.reduce((a, b) => a + (b.progress || 0), 0) / mTasks.length)
+                    : 0;
+                  return (
+                    <div key={member.id} className="bg-white p-5 rounded-2xl border border-slate-200 shadow-xs space-y-4">
+                      <div className="flex items-start justify-between gap-3">
+                        <div>
+                          <h3 className="font-extrabold text-slate-900 text-sm">{member.name}</h3>
+                          <p className="text-xs text-slate-500">
+                            {member.position} ({POSITION_FULL_NAMES[member.position] || member.position}) • {member.team}
+                          </p>
+                        </div>
+                        <div className="flex flex-col items-end gap-1">
+                          {mSign?.signedAt ? (
+                            <span className="px-2 py-0.5 rounded-full bg-sky-50 text-[#0B4F8A] border border-sky-200 text-[10px] font-bold">
+                              Cá nhân đã ký
+                            </span>
+                          ) : (
+                            <span className="px-2 py-0.5 rounded-full bg-slate-100 text-slate-500 text-[10px] font-bold">
+                              Cá nhân chưa ký
+                            </span>
+                          )}
+                          {mSign?.teamLeaderSign && (
+                            <span className="px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 text-[10px] font-bold">
+                              TT đã ký xác nhận
+                            </span>
+                          )}
+                        </div>
+                      </div>
+
+                      <div className="grid grid-cols-2 gap-2 bg-slate-50 p-3 rounded-xl text-xs">
+                        <div>
+                          <span className="text-slate-500">Số nhiệm vụ:</span>{' '}
+                          <strong className="text-slate-800">{mTasks.length}</strong>
+                        </div>
+                        <div>
+                          <span className="text-slate-500">Tiến độ TB:</span>{' '}
+                          <strong className="text-emerald-600">{avgP}%</strong>
+                        </div>
+                      </div>
+
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <button
+                          onClick={() => setWordPreviewData({ personId: member.id, period: selectedPeriod })}
+                          className="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-2 bg-sky-50 hover:bg-sky-100 text-[#0B4F8A] border border-sky-200 rounded-xl text-xs font-bold"
+                        >
+                          <Eye className="w-3.5 h-3.5" />
+                          Xem bản Word
+                        </button>
+                        <button
+                          onClick={() => setTeamLeaderSignTarget({ person: member, period: selectedPeriod })}
+                          className={`flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold transition-colors ${
+                            mSign?.teamLeaderSign
+                              ? 'bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200'
+                              : 'bg-emerald-600 hover:bg-emerald-700 text-white'
+                          }`}
+                        >
+                          <ShieldCheck className="w-3.5 h-3.5" />
+                          {mSign?.teamLeaderSign ? 'Cập nhật ký xác nhận' : 'Tổ trưởng ký xác nhận'}
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })
+              )}
+            </div>
+          </div>
+        )}
+
+        {/* ================================================================ */}
+        {/* TAB 5: TRA CỨU & THEO DÕI CÁ NHÂN */}
+        {/* ================================================================ */}
+        {activeTab === 'lookup' && currentCanLookup && (
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+            {/* Cột trái: Ô tìm kiếm & Danh sách viên chức */}
+            <div className="lg:col-span-4 bg-white rounded-2xl border border-slate-200 shadow-xs p-4 space-y-3 h-fit">
+              <div className="relative">
+                <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                <input
+                  type="text"
+                  value={lookupQuery}
+                  onChange={(e) => setLookupQuery(e.target.value)}
+                  placeholder="Nhập tên viên chức cần tìm..."
+                  className="w-full pl-9 pr-3 py-2.5 rounded-xl border border-slate-200 focus:border-[#0B4F8A] outline-none text-xs font-medium"
+                />
+              </div>
+
+              <select
+                value={lookupTeamFilter}
+                onChange={(e) => setLookupTeamFilter(e.target.value)}
+                className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-bold text-slate-700 bg-slate-50 outline-none"
+              >
+                <option value="ALL">Tất cả Tổ chuyên môn / Bộ phận</option>
+                {TEAMS.map((tm) => (
+                  <option key={tm} value={tm}>{tm}</option>
+                ))}
+              </select>
+
+              <div className="divide-y divide-slate-100 max-h-[520px] overflow-y-auto">
+                {filteredLookupStaff.map((s) => {
+                  const isSel = activeLookupPerson?.id === s.id;
+                  const sTasks = periodTasks.filter((t) => t.staffId === s.id);
+                  return (
+                    <button
+                      key={s.id}
+                      onClick={() => setSelectedLookupId(s.id)}
+                      className={`w-full text-left p-3 transition-colors flex items-center justify-between gap-2 rounded-xl my-0.5 ${
+                        isSel ? 'bg-sky-50 border border-sky-200' : 'hover:bg-slate-50'
+                      }`}
+                    >
+                      <div className="min-w-0">
+                        <p className={`text-xs font-extrabold truncate ${isSel ? 'text-[#0B4F8A]' : 'text-slate-800'}`}>
+                          {s.name}
+                        </p>
+                        <p className="text-[11px] text-slate-500 truncate">
+                          {s.position} • {s.team || 'Chưa phân tổ'}
+                        </p>
+                      </div>
+                      <span className="px-2 py-0.5 rounded-lg bg-slate-100 text-slate-600 text-[10px] font-bold shrink-0">
+                        {sTasks.length} việc
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Cột phải: Chi tiết nhiệm vụ, tiến độ & hồ sơ của cá nhân được chọn */}
+            <div className="lg:col-span-8 space-y-4">
+              {!activeLookupPerson ? (
+                <div className="bg-white p-12 rounded-2xl border border-slate-200 text-center text-sm text-slate-400">
+                  Không tìm thấy viên chức phù hợp.
+                </div>
+              ) : (
+                <>
+                  <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-xs space-y-4">
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                      <div>
+                        <h3 className="text-lg font-extrabold text-slate-900">{activeLookupPerson.name}</h3>
+                        <p className="text-xs text-slate-500">
+                          {POSITION_FULL_NAMES[activeLookupPerson.position] || activeLookupPerson.position} •{' '}
+                          <strong>{activeLookupPerson.team || 'Chưa phân tổ'}</strong> •{' '}
+                          {JOB_GROUPS[activeLookupPerson.group]?.label}
+                        </p>
+                      </div>
+                      <div className="flex items-center gap-2 flex-wrap">
+                        {currentCanAssign && (
+                          <button
+                            onClick={() =>
+                              setTaskModalState({ mode: 'ASSIGN', targetStaffId: activeLookupPerson.id })
+                            }
+                            className="inline-flex items-center gap-1.5 px-3 py-2 bg-purple-600 hover:bg-purple-700 text-white text-xs font-bold rounded-xl shadow-xs"
+                          >
+                            <Plus className="w-3.5 h-3.5" />
+                            Giao thêm việc
+                          </button>
+                        )}
+                        <button
+                          onClick={() =>
+                            setWordPreviewData({ personId: activeLookupPerson.id, period: selectedPeriod })
+                          }
+                          className="inline-flex items-center gap-1.5 px-3 py-2 bg-sky-50 hover:bg-sky-100 text-[#0B4F8A] border border-sky-200 text-xs font-bold rounded-xl"
+                        >
+                          <Eye className="w-3.5 h-3.5" />
+                          Xem bản Word
+                        </button>
+                        {currentIsTeamLeader && activeLookupPerson.team === currentUser.team && (
+                          <button
+                            onClick={() =>
+                              setTeamLeaderSignTarget({
+                                person: activeLookupPerson,
+                                period: selectedPeriod,
+                              })
+                            }
+                            className={`inline-flex items-center gap-1.5 px-3 py-2 text-xs font-bold rounded-xl shadow-xs transition-colors ${
+                              lookupSignedInfo?.teamLeaderSign
+                                ? 'bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200'
+                                : 'bg-emerald-600 hover:bg-emerald-700 text-white'
+                            }`}
+                          >
+                            <ShieldCheck className="w-3.5 h-3.5" />
+                            {lookupSignedInfo?.teamLeaderSign ? 'Cập nhật ký xác nhận' : 'Tổ trưởng ký xác nhận'}
+                          </button>
+                        )}
+                      </div>
+                    </div>
+
+                    {/* Tóm tắt điểm & trạng thái ký số */}
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2 border-t border-slate-100">
+                      <div className="p-3 rounded-xl bg-slate-50">
+                        <p className="text-[11px] text-slate-500 font-bold">Tiến độ tự theo dõi TB</p>
+                        <p className="text-xl font-extrabold text-[#0B4F8A]">
+                          {lookupPersonTasks.length
+                            ? Math.round(
+                                lookupPersonTasks.reduce((a, b) => a + (b.progress || 0), 0) /
+                                  lookupPersonTasks.length
+                              )
+                            : 0}
+                          %
+                        </p>
+                      </div>
+                      <div className="p-3 rounded-xl bg-amber-50/70">
+                        <p className="text-[11px] text-amber-700 font-bold">Điểm tự đánh giá tiến độ TB</p>
+                        <p className="text-xl font-extrabold text-amber-600">
+                          {lookupPersonTasks.length
+                            ? Math.round(
+                                lookupPersonTasks.reduce((a, b) => a + (b.selfScore || 0), 0) /
+                                  lookupPersonTasks.length
+                              )
+                            : 0}
+                          /100
+                        </p>
+                      </div>
+                      <div className="p-3 rounded-xl bg-emerald-50/70">
+                        <p className="text-[11px] text-emerald-700 font-bold">Trạng thái Hồ sơ Word</p>
+                        <p className="text-xs font-extrabold text-emerald-800 mt-1">
+                          {lookupSignedInfo?.signedAt
+                            ? `Đã ký số (${lookupSignedInfo.signedAt})`
+                            : 'Chưa ký nộp hồ sơ'}
+                        </p>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Bảng nhiệm vụ của cá nhân tra cứu */}
+                  <div className="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
+                    <div className="overflow-x-auto">
+                      <table className="w-full text-left border-collapse">
+                        <thead>
+                          <tr className="bg-slate-50 text-[11px] font-extrabold text-slate-600 uppercase border-b border-slate-200">
+                            <th className="py-3 px-3 text-center w-10">STT</th>
+                            <th className="py-3 px-3">Đầu công việc</th>
+                            <th className="py-3 px-3 text-center">Tiến độ &amp; Tự chấm</th>
+                            <th className="py-3 px-3 text-center">Ngày cập nhật</th>
+                            <th className="py-3 px-3">Kết quả &amp; Minh chứng</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-slate-100 text-xs">
+                          {lookupPersonTasks.length === 0 ? (
+                            <tr>
+                              <td colSpan={5} className="py-8 text-center text-slate-400 italic">
+                                Cá nhân chưa có nhiệm vụ nào trong {selectedPeriod}.
+                              </td>
+                            </tr>
+                          ) : (
+                            lookupPersonTasks.map((t, i) => (
+                              <tr key={t.id} className="hover:bg-slate-50/60">
+                                <td className="py-3 px-3 text-center font-bold text-slate-500">{i + 1}</td>
+                                <td className="py-3 px-3">
+                                  <p className="font-bold text-slate-800">{t.title}</p>
+                                  <p className="text-[11px] text-slate-500 mt-0.5">
+                                    SL: {t.quantity} • CL: {t.quality}
+                                  </p>
+                                </td>
+                                <td className="py-3 px-3 text-center whitespace-nowrap">
+                                  <span className="font-extrabold text-[#0B4F8A]">{t.progress}%</span>
+                                  <div className="text-[11px] font-bold text-amber-600">
+                                    {t.selfScore}/100 điểm
+                                  </div>
+                                </td>
+                                <td className="py-3 px-3 text-center text-[11px] text-slate-600 whitespace-nowrap">
+                                  {t.updatedAt || formatDateVN()}
+                                </td>
+                                <td className="py-3 px-3 text-[11px] space-y-1">
+                                  <span className="inline-block px-2 py-0.5 rounded bg-emerald-50 text-emerald-700 font-bold">
+                                    {t.completionLevel || 'Đang thực hiện'}
+                                  </span>
+                                  {t.managementResult && <p className="text-slate-600">{t.managementResult}</p>}
+                                  {t.evidences && t.evidences.length > 0 && (
+                                    <div className="flex flex-wrap gap-1 pt-1">
+                                      {t.evidences.map((ev) =>
+                                        ev.type === 'link' ? (
+                                          <a
+                                            key={ev.id}
+                                            href={ev.url}
+                                            target="_blank"
+                                            rel="noreferrer"
+                                            className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-sky-50 text-[#0B4F8A] font-semibold hover:underline"
+                                          >
+                                            <ExternalLink className="w-3 h-3" /> {ev.name || 'Link'}
+                                          </a>
+                                        ) : (
+                                          <span
+                                            key={ev.id}
+                                            className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-slate-100 text-slate-700 font-semibold"
+                                          >
+                                            <ImageIcon className="w-3 h-3" /> {ev.name || 'Ảnh'}
+                                          </span>
+                                        )
+                                      )}
+                                    </div>
+                                  )}
+                                </td>
+                              </tr>
+                            ))
+                          )}
+                        </tbody>
+                      </table>
+                    </div>
+                  </div>
+                </>
+              )}
+            </div>
+          </div>
+        )}
+
+        {/* ================================================================ */}
+        {/* TAB 6: QUẢN LÝ NHÂN SỰ & VỊ TRÍ (CHỈ SUPER ADMIN & ADMIN) */}
+        {/* ================================================================ */}
+        {activeTab === 'staff' && currentIsAdmin && (
+          <div className="space-y-4">
+            <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div>
+                <h2 className="text-base font-extrabold text-slate-900">
+                  Quản trị Nhân sự, Tổ chuyên môn &amp; Tài khoản đăng nhập
+                </h2>
+                <p className="text-xs text-slate-500 mt-1">
+                  Tổng cộng <strong>{staff.length}</strong> cán bộ, giáo viên, nhân viên thuộc 3 nhóm vị trí việc làm.
+                </p>
+              </div>
+              <button
+                onClick={() => setStaffModalState({ mode: 'ADD' })}
+                className="inline-flex items-center gap-2 px-4 py-2.5 bg-[#0B4F8A] hover:bg-[#083B69] text-white text-xs font-bold rounded-xl shadow-xs"
+              >
+                <UserPlus className="w-4 h-4" />
+                Thêm thành viên mới
+              </button>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+              {staff.map((member) => {
+                const grp = JOB_GROUPS[member.group];
+                return (
+                  <div key={member.id} className="bg-white p-5 rounded-2xl border border-slate-200 shadow-xs space-y-3 flex flex-col justify-between">
+                    <div className="space-y-2">
+                      <div className="flex items-start justify-between gap-2">
+                        <div>
+                          <h3 className="font-extrabold text-slate-900 text-sm">{member.name}</h3>
+                          <p className="text-xs text-[#0B4F8A] font-bold">
+                            {member.position} – {POSITION_FULL_NAMES[member.position] || member.position}
+                          </p>
+                        </div>
+                        <span className={`px-2 py-0.5 rounded-lg text-[10px] font-bold border ${grp?.badgeClass || ''}`}>
+                          {grp?.short}
+                        </span>
+                      </div>
+
+                      <div className="text-xs text-slate-600 space-y-1 bg-slate-50 p-3 rounded-xl">
+                        <div className="flex items-center gap-1.5">
+                          <Building2 className="w-3.5 h-3.5 text-slate-400" />
+                          <span>Tổ: <strong>{member.team || 'Chưa phân tổ'}</strong></span>
+                        </div>
+                        <div className="flex items-center gap-1.5">
+                          <KeyRound className="w-3.5 h-3.5 text-slate-400" />
+                          <span>TK: <strong>{member.username}</strong> • MK: <strong>{member.password}</strong></span>
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="flex items-center gap-1.5 pt-2 border-t border-slate-100 flex-wrap">
+                      <button
+                        onClick={() => handleCopyCredentials(member)}
+                        className="flex-1 inline-flex items-center justify-center gap-1 px-2.5 py-1.5 bg-sky-50 hover:bg-sky-100 text-[#0B4F8A] rounded-lg text-[11px] font-bold"
+                      >
+                        <Copy className="w-3 h-3" /> Chép Zalo
+                      </button>
+                      <button
+                        onClick={() => handleResetPassword(member)}
+                        className="px-2.5 py-1.5 bg-amber-50 hover:bg-amber-100 text-amber-700 rounded-lg text-[11px] font-bold"
+                        title="Đặt lại mật khẩu về 123456"
+                      >
+                        Reset MK
+                      </button>
+                      <button
+                        onClick={() => setStaffModalState({ mode: 'EDIT', member })}
+                        className="p-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg"
+                        title="Sửa thành viên"
+                      >
+                        <Edit3 className="w-3.5 h-3.5" />
+                      </button>
+                      {member.role !== 'SUPER_ADMIN' && (
+                        <button
+                          onClick={() => setDeleteConfirm({ type: 'STAFF', id: member.id, label: member.name })}
+                          className="p-1.5 bg-rose-50 hover:bg-rose-100 text-rose-600 rounded-lg"
+                          title="Xóa thành viên"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        )}
+      </main>
+
+      {/* ==================================================================== */}
+      {/* CÁC MODAL TƯƠNG TÁC */}
+      {/* ==================================================================== */}
+
+      {/* 1. Modal Xem trước Bản Word (hỗ trợ tự đánh giá + tải ảnh/link minh chứng trực tiếp) */}
+      {liveWordPreview && (
+        <WordPreviewModal
+          data={liveWordPreview}
+          currentUser={currentUser}
+          onUpdateTask={handleUpdateTaskInline}
+          onTeamLeaderSign={() =>
+            setTeamLeaderSignTarget({
+              person: liveWordPreview.person,
+              period: liveWordPreview.period,
+            })
+          }
+          onClose={() => setWordPreviewData(null)}
+          onDownload={(d) => {
+            downloadWordFile(d);
+            showToast('Đã tải file Word (.doc) thành công!');
+          }}
+        />
+      )}
+
+      {/* 2. Modal Ký số cá nhân (chèn chữ ký ảnh hoặc ký tay, không mã chữ ký) */}
+      {showSignModal && (
+        <DigitalSignModal
+          mode="PERSONAL"
+          person={currentUser}
+          period={selectedPeriod}
+          savedSignature={mySignedInfo?.signatureImage || userSignatures[currentUser.id] || ''}
+          onClose={() => setShowSignModal(false)}
+          onConfirm={handleCompleteDigitalSign}
+        />
+      )}
+
+      {/* 3. Modal Tổ trưởng ký xác nhận cho tổ viên (chèn chữ ký ảnh hoặc ký tay) */}
+      {teamLeaderSignTarget && (
+        <DigitalSignModal
+          mode="TEAM_LEADER"
+          person={currentUser}
+          targetPerson={teamLeaderSignTarget.person}
+          period={teamLeaderSignTarget.period}
+          savedSignature={
+            signedDocs[`${teamLeaderSignTarget.period}_${teamLeaderSignTarget.person.id}`]?.teamLeaderSign
+              ?.signatureImage ||
+            userSignatures[currentUser.id] ||
+            ''
+          }
+          onClose={() => setTeamLeaderSignTarget(null)}
+          onConfirm={handleTeamLeaderSignConfirm}
+        />
+      )}
+
+      {/* 4. Modal Thêm/Sửa/Giao thêm nhiệm vụ */}
+      {taskModalState && (
+        <TaskFormModal
+          state={taskModalState}
+          staff={staff}
+          currentUser={currentUser}
+          onClose={() => setTaskModalState(null)}
+          onSave={handleSaveTaskModal}
+        />
+      )}
+
+      {/* 5. Modal Cập nhật tiến độ, điểm tự chấm & minh chứng */}
+      {progressModalTask && (
+        <ProgressModal
+          task={progressModalTask}
+          onClose={() => setProgressModalTask(null)}
+          onSave={(data) => handleSaveProgressModal(progressModalTask.id, data)}
+        />
+      )}
+
+      {/* 6. Modal Cấu hình thời gian & khóa đăng ký Quý */}
+      {showRegConfigModal && (
+        <RegConfigModal
+          period={selectedPeriod}
+          config={currentRegCfg}
+          onClose={() => setShowRegConfigModal(false)}
+          onSave={(newCfg) => {
+            setRegConfig((prev) => ({ ...prev, [selectedPeriod]: newCfg }));
+            setShowRegConfigModal(false);
+            showToast(`Đã lưu cấu hình thời gian đăng ký ${selectedPeriod}!`);
+          }}
+        />
+      )}
+
+      {/* 7. Modal Thêm/Sửa Thành viên (có Tổ chuyên môn) */}
+      {staffModalState && (
+        <StaffFormModal
+          state={staffModalState}
+          onClose={() => setStaffModalState(null)}
+          onSave={handleSaveStaff}
+        />
+      )}
+
+      {/* 8. Modal Xác nhận xóa (thay thế confirm()) */}
+      {deleteConfirm && (
+        <div className="fixed inset-0 z-[80] bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl max-w-sm w-full p-6 shadow-2xl border border-slate-200 space-y-4">
+            <h3 className="font-extrabold text-slate-900 text-base">Xác nhận xóa</h3>
+            <p className="text-xs text-slate-600 leading-relaxed">
+              Bạn có chắc chắn muốn xóa <strong>{deleteConfirm.label}</strong>? Thao tác này không thể hoàn tác.
+            </p>
+            <div className="flex justify-end gap-2">
+              <button
+                onClick={() => setDeleteConfirm(null)}
+                className="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold"
+              >
+                Hủy
+              </button>
+              <button
+                onClick={handleConfirmDelete}
+                className="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold"
+              >
+                Xóa ngay
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ============================================================================
+// 6. CÁC COMPONENT MODAL CON
+// ============================================================================
+
+function WordPreviewModal({ data, currentUser, onUpdateTask, onTeamLeaderSign, onClose, onDownload }) {
+  const { person, period, tasks, signedInfo } = data;
+  const periodObj = PERIODS.find((p) => p.id === period);
+  const periodTitle = periodObj ? periodObj.label.toUpperCase() : period;
+  const groupObj = JOB_GROUPS[person.group];
+  const selfCount = tasks.filter((t) => t.source !== 'ASSIGNED').length;
+  const assignedCount = tasks.filter((t) => t.source === 'ASSIGNED').length;
+  const hasPersonalSign = Boolean(signedInfo?.signedAt);
+  const teamLeaderSign = signedInfo?.teamLeaderSign || null;
+
+  const canSelfEdit = currentUser && currentUser.id === person.id;
+  const canLeaderVerify =
+    currentUser && currentUser.position === 'TT' && currentUser.team === person.team && currentUser.id !== person.id;
+
+  const [linkInputTaskId, setLinkInputTaskId] = useState(null);
+  const [linkUrl, setLinkUrl] = useState('');
+  const [linkTitle, setLinkTitle] = useState('');
+  const [zoomImg, setZoomImg] = useState(null);
+
+  const handleAddImage = (task, e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      const nextEv = [
+        ...(task.evidences || []),
+        { id: `ev-${Date.now()}`, type: 'image', name: file.name, dataUrl: reader.result },
+      ];
+      onUpdateTask(task.id, { evidences: nextEv });
+    };
+    reader.readAsDataURL(file);
+    e.target.value = '';
+  };
+
+  const handleAddLink = (task) => {
+    if (!linkUrl.trim()) return;
+    const url = linkUrl.trim().startsWith('http') ? linkUrl.trim() : `https://${linkUrl.trim()}`;
+    const nextEv = [
+      ...(task.evidences || []),
+      { id: `ev-${Date.now()}`, type: 'link', name: linkTitle.trim() || 'Link minh chứng', url },
+    ];
+    onUpdateTask(task.id, { evidences: nextEv });
+    setLinkInputTaskId(null);
+    setLinkUrl('');
+    setLinkTitle('');
+  };
+
+  const handleRemoveEvidence = (task, evId) => {
+    onUpdateTask(task.id, {
+      evidences: (task.evidences || []).filter((ev) => ev.id !== evId),
+    });
+  };
+
+  return (
+    <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-2 sm:p-4 overflow-y-auto">
+      <div className="bg-slate-100 rounded-2xl max-w-5xl w-full shadow-2xl border border-slate-300 overflow-hidden my-auto flex flex-col max-h-[94vh]">
+        {/* Thanh công cụ Modal */}
+        <div className="px-5 py-3.5 bg-[#0B4F8A] text-white flex items-center justify-between gap-2 flex-wrap shrink-0">
+          <div className="flex items-center gap-2">
+            <FileText className="w-5 h-5" />
+            <h3 className="font-bold text-sm sm:text-base">
+              Xem trước Bản Word Hồ sơ Đăng ký Nhiệm vụ
+            </h3>
+          </div>
+          <div className="flex items-center gap-2">
+            {canLeaderVerify && (
+              <button
+                onClick={onTeamLeaderSign}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-emerald-500 hover:bg-emerald-600 text-white rounded-xl text-xs font-bold"
+              >
+                <ShieldCheck className="w-4 h-4" />
+                {teamLeaderSign ? 'Cập nhật ký xác nhận' : 'Tổ trưởng ký xác nhận'}
+              </button>
+            )}
+            <button
+              onClick={() => onDownload(data)}
+              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 bg-white hover:bg-sky-50 text-[#0B4F8A] rounded-xl text-xs font-extrabold shadow-xs"
+            >
+              <Download className="w-4 h-4" />
+              Tải file Word (.doc)
+            </button>
+            <button onClick={onClose} className="p-1 text-sky-100 hover:text-white">
+              <X className="w-5 h-5" />
+            </button>
+          </div>
+        </div>
+
+        {/* Trang giấy A4 mô phỏng chuẩn Word */}
+        <div className="p-4 sm:p-6 overflow-y-auto flex-1">
+          <div
+            className="bg-white shadow-md border border-slate-300 mx-auto p-6 sm:p-10 text-black"
+            style={{ fontFamily: '"Times New Roman", Times, serif' }}
+          >
+            {/* Quốc hiệu & Tiêu ngữ */}
+            <div className="grid grid-cols-2 gap-4 text-center text-xs sm:text-sm mb-5">
+              <div>
+                <div>UBND XÃ VĨNH GIA</div>
+                <div className="font-bold">TRƯỜNG TH&amp;THCS VĨNH GIA 2</div>
+                <div className="w-28 border-b border-black mx-auto mt-1" />
+              </div>
+              <div>
+                <div className="font-bold">CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM</div>
+                <div className="font-bold">Độc lập - Tự do - Hạnh phúc</div>
+                <div className="w-36 border-b border-black mx-auto mt-1" />
+              </div>
+            </div>
+
+            {/* Tiêu đề văn bản */}
+            <div className="text-center mb-4">
+              <h2 className="text-base sm:text-lg font-bold">BẢNG ĐĂNG KÝ NHIỆM VỤ {periodTitle}</h2>
+              <p className="italic text-xs sm:text-sm">
+                (Kèm theo Kế hoạch theo dõi KPI viên chức theo Vị trí việc làm năm 2027)
+              </p>
+            </div>
+
+            {/* Thông tin cá nhân */}
+            <div className="text-xs sm:text-sm space-y-1 mb-4">
+              <div>
+                <strong>Họ và tên viên chức:</strong> {person.name} &nbsp;|&nbsp;{' '}
+                <strong>Tổ chuyên môn / Bộ phận:</strong> {person.team || 'Chưa phân tổ'}
+              </div>
+              <div>
+                <strong>Chức danh / Vị trí việc làm:</strong> {person.position} &nbsp;|&nbsp;{' '}
+                <strong>Nhóm vị trí:</strong> {groupObj ? groupObj.label : ''}
+              </div>
+              <div>
+                <strong>Kỳ thực hiện:</strong> {periodObj ? periodObj.label : period} &nbsp;|&nbsp;{' '}
+                <strong>Tổng số nhiệm vụ:</strong> {tasks.length} (Tự đăng ký: {selfCount}, Được giao thêm: {assignedCount})
+              </div>
+            </div>
+
+            {/* Bảng nội dung chính */}
+            <div className="overflow-x-auto">
+              <table className="w-full border-collapse border border-black text-xs sm:text-[13px]">
+                <thead>
+                  <tr className="bg-slate-100 text-center font-bold">
+                    <th className="border border-black p-2 w-10">STT</th>
+                    <th className="border border-black p-2">Đầu công việc (Nhiệm vụ đăng ký)</th>
+                    <th className="border border-black p-2">Số lượng</th>
+                    <th className="border border-black p-2">Chất lượng</th>
+                    <th className="border border-black p-2 w-24">Tiến độ</th>
+                    <th className="border border-black p-2 w-24">Ngày cập nhật</th>
+                    <th className="border border-black p-2 w-60">Kết quả quản lý thực hiện</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {tasks.length === 0 ? (
+                    <tr>
+                      <td colSpan={7} className="border border-black p-4 text-center italic">
+                        Chưa có nhiệm vụ nào trong kỳ này.
+                      </td>
+                    </tr>
+                  ) : (
+                    tasks.map((t, idx) => (
+                      <tr key={t.id}>
+                        <td className="border border-black p-2 text-center align-top">{idx + 1}</td>
+                        <td className="border border-black p-2 align-top">
+                          <div className="font-bold">{t.title}</div>
+                          {t.source === 'ASSIGNED' && (
+                            <div className="text-[11px] italic text-purple-700">
+                              (Được giao thêm bởi: {t.assignedByName || 'Lãnh đạo'})
+                            </div>
+                          )}
+                          {t.deadline && (
+                            <div className="text-[11px] text-slate-600">Hạn HT: {formatIsoDateVN(t.deadline)}</div>
+                          )}
+                        </td>
+                        <td className="border border-black p-2 align-top">{t.quantity}</td>
+                        <td className="border border-black p-2 align-top">{t.quality}</td>
+                        <td className="border border-black p-2 text-center align-top">
+                          <div className="font-bold">{t.progress}%</div>
+                          <div className="text-[11px]">Tự chấm: {t.selfScore}/100</div>
+                        </td>
+                        <td className="border border-black p-2 text-center align-top whitespace-nowrap">
+                          {t.updatedAt || formatDateVN()}
+                        </td>
+                        <td className="border border-black p-2 align-top space-y-2" style={{ fontFamily: 'sans-serif' }}>
+                          {canSelfEdit ? (
+                            <select
+                              value={t.completionLevel || 'Đang thực hiện'}
+                              onChange={(e) => onUpdateTask(t.id, { completionLevel: e.target.value })}
+                              className="w-full px-2 py-1 rounded border border-slate-300 text-[11px] font-bold text-emerald-800 bg-emerald-50/50 outline-none"
+                            >
+                              {COMPLETION_LEVELS.map((lvl) => (
+                                <option key={lvl} value={lvl}>{lvl}</option>
+                              ))}
+                            </select>
+                          ) : (
+                            <div className="font-bold text-emerald-800 text-xs">
+                              {t.completionLevel || 'Đang thực hiện'}
+                            </div>
+                          )}
+
+                          {t.managementResult && (
+                            <p className="text-[11px] text-slate-700">{t.managementResult}</p>
+                          )}
+
+                          {/* Danh sách minh chứng */}
+                          {t.evidences && t.evidences.length > 0 && (
+                            <div className="space-y-1">
+                              {t.evidences.map((ev) => (
+                                <div
+                                  key={ev.id}
+                                  className="flex items-center justify-between gap-1 bg-slate-50 border border-slate-200 rounded px-1.5 py-1 text-[10px]"
+                                >
+                                  {ev.type === 'image' ? (
+                                    <button
+                                      type="button"
+                                      onClick={() => setZoomImg(ev.dataUrl)}
+                                      className="flex items-center gap-1.5 text-left text-[#0B4F8A] hover:underline truncate"
+                                    >
+                                      <img
+                                        src={ev.dataUrl}
+                                        alt={ev.name}
+                                        className="w-6 h-6 object-cover rounded border border-slate-300 shrink-0"
+                                      />
+                                      <span className="truncate">{ev.name || 'Ảnh minh chứng'}</span>
+                                    </button>
+                                  ) : (
+                                    <a
+                                      href={ev.url}
+                                      target="_blank"
+                                      rel="noreferrer"
+                                      className="flex items-center gap-1 text-[#0B4F8A] hover:underline truncate"
+                                    >
+                                      <LinkIcon className="w-3 h-3 shrink-0" />
+                                      <span className="truncate">{ev.name || ev.url}</span>
+                                    </a>
+                                  )}
+                                  {canSelfEdit && (
+                                    <button
+                                      type="button"
+                                      onClick={() => handleRemoveEvidence(t, ev.id)}
+                                      className="text-rose-500 hover:text-rose-700 shrink-0"
+                                      title="Xóa minh chứng"
+                                    >
+                                      <X className="w-3 h-3" />
+                                    </button>
+                                  )}
+                                </div>
+                              ))}
+                            </div>
+                          )}
+
+                          {/* Nút tải lên Ảnh / Link minh chứng trực tiếp cho giáo viên */}
+                          {canSelfEdit && (
+                            <div className="space-y-1.5 pt-1">
+                              <div className="flex items-center gap-1.5">
+                                <label className="flex-1 inline-flex items-center justify-center gap-1 px-2 py-1 bg-sky-50 hover:bg-sky-100 text-[#0B4F8A] border border-sky-200 rounded text-[10px] font-bold cursor-pointer">
+                                  <ImageIcon className="w-3 h-3" /> + Ảnh
+                                  <input
+                                    type="file"
+                                    accept="image/*"
+                                    className="hidden"
+                                    onChange={(e) => handleAddImage(t, e)}
+                                  />
+                                </label>
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    setLinkInputTaskId(linkInputTaskId === t.id ? null : t.id)
+                                  }
+                                  className="flex-1 inline-flex items-center justify-center gap-1 px-2 py-1 bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 rounded text-[10px] font-bold"
+                                >
+                                  <LinkIcon className="w-3 h-3" /> + Link
+                                </button>
+                              </div>
+
+                              {linkInputTaskId === t.id && (
+                                <div className="p-2 bg-slate-50 border border-slate-200 rounded space-y-1">
+                                  <input
+                                    type="text"
+                                    value={linkTitle}
+                                    onChange={(e) => setLinkTitle(e.target.value)}
+                                    placeholder="Tên minh chứng (VD: Sổ giáo án)"
+                                    className="w-full px-2 py-1 text-[10px] border border-slate-300 rounded outline-none"
+                                  />
+                                  <input
+                                    type="url"
+                                    value={linkUrl}
+                                    onChange={(e) => setLinkUrl(e.target.value)}
+                                    placeholder="Dán link Drive / tài liệu..."
+                                    className="w-full px-2 py-1 text-[10px] border border-slate-300 rounded outline-none"
+                                  />
+                                  <button
+                                    type="button"
+                                    onClick={() => handleAddLink(t)}
+                                    className="w-full py-1 bg-[#0B4F8A] text-white text-[10px] font-bold rounded"
+                                  >
+                                    Lưu link minh chứng
+                                  </button>
+                                </div>
+                              )}
+                            </div>
+                          )}
+                        </td>
+                      </tr>
+                    ))
+                  )}
+                </tbody>
+              </table>
+            </div>
+
+            {/* Khu vực chữ ký 3 cột (KHÔNG CÓ HÀNG MÃ CHỮ KÝ, HIỆU TRƯỞNG BỎ CHỮ PHÊ DUYỆT) */}
+            <div className="grid grid-cols-3 gap-4 text-center text-xs sm:text-sm mt-8">
+              <div>
+                <div className="font-bold">HIỆU TRƯỞNG</div>
+                <div className="italic">(Ký số, đóng dấu)</div>
+                <div className="min-h-[76px]" />
+                <div className="font-bold">Huỳnh Trí Dũng</div>
+              </div>
+
+              <div>
+                <div className="font-bold">TỔ TRƯỞNG XÁC NHẬN</div>
+                <div className="italic">(Ký số, ghi rõ họ tên)</div>
+                <div className="my-2 mx-auto p-2 border border-dashed border-emerald-600 min-h-[68px] text-[11px] text-emerald-700 flex flex-col justify-center items-center">
+                  {teamLeaderSign ? (
+                    <>
+                      {teamLeaderSign.signatureImage && (
+                        <img
+                          src={teamLeaderSign.signatureImage}
+                          alt="Chữ ký Tổ trưởng"
+                          className="max-h-14 max-w-[140px] object-contain mx-auto mb-1"
+                        />
+                      )}
+                      <span className="font-bold">ĐÃ KÝ XÁC NHẬN</span>
+                      <span>Tổ trưởng: {teamLeaderSign.signerName}</span>
+                      <span>Ngày ký: {teamLeaderSign.signedAt}</span>
+                    </>
+                  ) : (
+                    <span className="italic text-slate-400">[Chưa ký xác nhận]</span>
+                  )}
+                </div>
+                <div className="font-bold">
+                  {teamLeaderSign ? teamLeaderSign.signerName : '....................................'}
+                </div>
+              </div>
+
+              <div>
+                <div className="font-bold">NGƯỜI ĐĂNG KÝ NHIỆM VỤ</div>
+                <div className="italic">(Ký số xác nhận hồ sơ lưu)</div>
+                <div className="my-2 mx-auto p-2 border border-dashed border-[#0B4F8A] min-h-[68px] text-[11px] text-[#0B4F8A] flex flex-col justify-center items-center">
+                  {hasPersonalSign ? (
+                    <>
+                      {signedInfo.signatureImage && (
+                        <img
+                          src={signedInfo.signatureImage}
+                          alt="Chữ ký cá nhân"
+                          className="max-h-14 max-w-[140px] object-contain mx-auto mb-1"
+                        />
+                      )}
+                      <span className="font-bold">ĐÃ KÝ SỐ ĐIỆN TỬ</span>
+                      <span>Người ký: {person.name}</span>
+                      <span>Ngày ký: {signedInfo.signedAt}</span>
+                    </>
+                  ) : (
+                    <span className="italic">[Khung ký số cá nhân]</span>
+                  )}
+                </div>
+                <div className="font-bold">{person.name}</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* Phóng to ảnh minh chứng */}
+      {zoomImg && (
+        <div
+          onClick={() => setZoomImg(null)}
+          className="fixed inset-0 z-[70] bg-black/80 flex items-center justify-center p-4"
+        >
+          <img src={zoomImg} alt="Minh chứng phóng to" className="max-w-full max-h-[85vh] rounded-xl shadow-2xl" />
+        </div>
+      )}
+    </div>
+  );
+}
+
+function DigitalSignModal({ mode = 'PERSONAL', person, targetPerson, period, savedSignature = '', onClose, onConfirm }) {
+  const [uploadedName, setUploadedName] = useState('');
+  const [signatureImage, setSignatureImage] = useState(savedSignature);
+  const [sigTab, setSigTab] = useState('upload'); // 'upload' | 'draw'
+  const canvasRef = useRef(null);
+  const isDrawingRef = useRef(false);
+
+  const isLeaderMode = mode === 'TEAM_LEADER';
+
+  const handleDocFile = (e) => {
+    const f = e.target.files?.[0];
+    if (f) setUploadedName(f.name);
+  };
+
+  const handleSignatureUpload = (e) => {
+    const f = e.target.files?.[0];
+    if (!f) return;
+    const reader = new FileReader();
+    reader.onload = () => setSignatureImage(reader.result);
+    reader.readAsDataURL(f);
+    e.target.value = '';
+  };
+
+  const getCanvasPos = (e) => {
+    const canvas = canvasRef.current;
+    const rect = canvas.getBoundingClientRect();
+    const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+    const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+    return {
+      x: ((clientX - rect.left) * canvas.width) / rect.width,
+      y: ((clientY - rect.top) * canvas.height) / rect.height,
+    };
+  };
+
+  const startDraw = (e) => {
+    e.preventDefault();
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d');
+    const pos = getCanvasPos(e);
+    ctx.strokeStyle = '#0B4F8A';
+    ctx.lineWidth = 2.6;
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    ctx.beginPath();
+    ctx.moveTo(pos.x, pos.y);
+    isDrawingRef.current = true;
+  };
+
+  const moveDraw = (e) => {
+    if (!isDrawingRef.current) return;
+    e.preventDefault();
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d');
+    const pos = getCanvasPos(e);
+    ctx.lineTo(pos.x, pos.y);
+    ctx.stroke();
+  };
+
+  const endDraw = () => {
+    if (!isDrawingRef.current) return;
+    isDrawingRef.current = false;
+    const canvas = canvasRef.current;
+    if (canvas) {
+      setSignatureImage(canvas.toDataURL('image/png'));
+    }
+  };
+
+  const clearCanvas = () => {
+    const canvas = canvasRef.current;
+    if (canvas) {
+      const ctx = canvas.getContext('2d');
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+    }
+    setSignatureImage('');
+  };
+
+  const safeName = removeAccents(person.name).replace(/\s+/g, '_');
+
+  return (
+    <div className="fixed inset-0 z-[60] bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto">
+      <div className="bg-white rounded-2xl max-w-lg w-full shadow-2xl border border-slate-200 overflow-hidden my-auto">
+        <div className="px-6 py-4 bg-emerald-600 text-white flex items-center justify-between">
+          <div className="flex items-center gap-2">
+            <FileSignature className="w-5 h-5" />
+            <h3 className="font-bold text-base">
+              {isLeaderMode
+                ? `Tổ trưởng ký xác nhận (${period})`
+                : `Ký số & Lưu hồ sơ Đăng ký (${period})`}
+            </h3>
+          </div>
+          <button onClick={onClose} className="text-emerald-100 hover:text-white">
+            <X className="w-5 h-5" />
+          </button>
+        </div>
+
+        <div className="p-6 space-y-4 max-h-[82vh] overflow-y-auto">
+          {isLeaderMode && targetPerson && (
+            <div className="p-3 rounded-xl bg-sky-50 border border-sky-200 text-xs text-slate-700">
+              Xác nhận bản đăng ký nhiệm vụ của tổ viên: <strong className="text-[#0B4F8A]">{targetPerson.name}</strong> ({targetPerson.position})
+            </div>
+          )}
+
+          {/* KHU VỰC CHÈN CHỮ KÝ CÁ NHÂN */}
+          <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-3">
+            <div className="flex items-center justify-between gap-2 flex-wrap">
+              <p className="text-xs font-extrabold uppercase text-slate-700">
+                Chèn chữ ký của {person.name}
+              </p>
+              <div className="flex bg-white p-0.5 rounded-lg border border-slate-200 text-[11px] font-bold">
+                <button
+                  type="button"
+                  onClick={() => setSigTab('upload')}
+                  className={`px-2.5 py-1 rounded-md transition-colors ${
+                    sigTab === 'upload' ? 'bg-[#0B4F8A] text-white' : 'text-slate-600 hover:bg-slate-100'
+                  }`}
+                >
+                  Tải ảnh chữ ký
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setSigTab('draw')}
+                  className={`px-2.5 py-1 rounded-md transition-colors ${
+                    sigTab === 'draw' ? 'bg-[#0B4F8A] text-white' : 'text-slate-600 hover:bg-slate-100'
+                  }`}
+                >
+                  Ký trực tiếp
+                </button>
+              </div>
+            </div>
+
+            {sigTab === 'upload' ? (
+              <label className="w-full py-2.5 px-3 bg-white hover:bg-sky-50 text-[#0B4F8A] border border-dashed border-sky-300 rounded-xl text-xs font-bold cursor-pointer flex items-center justify-center gap-2">
+                <ImageIcon className="w-4 h-4" />
+                Chọn ảnh chữ ký (PNG/JPG nền trong suốt càng đẹp)
+                <input type="file" accept="image/*" className="hidden" onChange={handleSignatureUpload} />
+              </label>
+            ) : (
+              <div className="space-y-2">
+                <div className="bg-white border-2 border-dashed border-sky-300 rounded-xl overflow-hidden touch-none">
+                  <canvas
+                    ref={canvasRef}
+                    width={440}
+                    height={140}
+                    onMouseDown={startDraw}
+                    onMouseMove={moveDraw}
+                    onMouseUp={endDraw}
+                    onMouseLeave={endDraw}
+                    onTouchStart={startDraw}
+                    onTouchMove={moveDraw}
+                    onTouchEnd={endDraw}
+                    className="w-full h-32 cursor-crosshair block"
+                  />
+                </div>
+                <div className="flex items-center justify-between text-[11px] text-slate-500">
+                  <span>Dùng chuột hoặc ngón tay ký vào khung trên</span>
+                  <button
+                    type="button"
+                    onClick={clearCanvas}
+                    className="inline-flex items-center gap-1 text-rose-600 font-bold hover:underline"
+                  >
+                    <RotateCcw className="w-3 h-3" /> Ký lại
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {signatureImage && (
+              <div className="bg-white p-2.5 rounded-xl border border-emerald-200 flex items-center justify-between gap-3">
+                <div className="flex items-center gap-3 min-w-0">
+                  <img
+                    src={signatureImage}
+                    alt="Xem trước chữ ký"
+                    className="h-12 max-w-[140px] object-contain border border-slate-100 rounded p-1 bg-slate-50"
+                  />
+                  <span className="text-[11px] font-bold text-emerald-700">
+                    Chữ ký đã sẵn sàng chèn vào bản Word
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setSignatureImage('')}
+                  title="Gỡ chữ ký"
+                  className="p-1 text-slate-400 hover:text-rose-600"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+            )}
+          </div>
+
+          <div className="p-4 rounded-xl bg-emerald-50 border border-emerald-200 space-y-2">
+            <p className="text-xs font-extrabold uppercase text-emerald-800">
+              {isLeaderMode ? 'Xác nhận ký duyệt hồ sơ tổ viên' : 'Cách 1: Ký số điện tử trực tiếp trên App'}
+            </p>
+            <p className="text-xs text-emerald-700">
+              Hệ thống chèn chữ ký và dấu thời gian của <strong>{person.name}</strong> vào hồ sơ lưu trữ.
+            </p>
+            <button
+              onClick={() =>
+                onConfirm({
+                  fileName: `BangDangKyNhiemVu_${period}_${safeName}_DaKySo.doc`,
+                  method: 'Ký số điện tử trên App',
+                  signatureImage,
+                })
+              }
+              className="w-full py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-xl shadow-xs"
+            >
+              {isLeaderMode ? 'Xác nhận Ký duyệt cho tổ viên' : 'Xác nhận Ký số & Lưu hồ sơ ngay'}
+            </button>
+          </div>
+
+          {!isLeaderMode && (
+            <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-2.5">
+              <p className="text-xs font-extrabold uppercase text-slate-700">
+                Cách 2: Tải lên file Word / PDF đã ký số (USB Token / VGCA)
+              </p>
+              <label className="w-full py-2.5 px-3 bg-white hover:bg-sky-50 text-[#0B4F8A] border border-dashed border-sky-300 rounded-xl text-xs font-bold cursor-pointer flex items-center justify-center gap-2">
+                <Upload className="w-4 h-4" />
+                {uploadedName || 'Chọn file .doc / .docx / .pdf đã ký số'}
+                <input type="file" accept=".doc,.docx,.pdf" className="hidden" onChange={handleDocFile} />
+              </label>
+              {uploadedName && (
+                <button
+                  onClick={() =>
+                    onConfirm({
+                      fileName: uploadedName,
+                      method: 'Tải lên file đã ký số',
+                      signatureImage,
+                    })
+                  }
+                  className="w-full py-2 bg-[#0B4F8A] text-white text-xs font-bold rounded-xl"
+                >
+                  Nộp file hồ sơ lưu
+                </button>
+              )}
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function TaskFormModal({ state, staff, currentUser, onClose, onSave }) {
+  const isAssign = state.mode === 'ASSIGN';
+  const assignableStaff = useMemo(() => {
+    if (currentUser.position === 'TT') {
+      return staff.filter((s) => s.team === currentUser.team && s.id !== currentUser.id);
+    }
+    return staff.filter((s) => s.id !== currentUser.id);
+  }, [staff, currentUser]);
+
+  const [form, setForm] = useState({
+    staffId: state.targetStaffId || assignableStaff[0]?.id || '',
+    title: state.task?.title || '',
+    quantity: state.task?.quantity || '',
+    quality: state.task?.quality || '',
+    deadline: state.task?.deadline || '',
+  });
+
+  const handleSubmit = (e) => {
+    e.preventDefault();
+    if (!form.title.trim()) return;
+    onSave(form);
+  };
+
+  return (
+    <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+      <div className="bg-white rounded-2xl max-w-lg w-full shadow-2xl border border-slate-200 overflow-hidden">
+        <div className="px-6 py-4 bg-[#0B4F8A] text-white flex items-center justify-between">
+          <h3 className="font-bold text-base">
+            {isAssign ? 'Giao thêm việc cho viên chức' : 'Chỉnh sửa nhiệm vụ'}
+          </h3>
+          <button onClick={onClose} className="text-sky-100 hover:text-white"><X className="w-5 h-5" /></button>
+        </div>
+
+        <form onSubmit={handleSubmit} className="p-6 space-y-4">
+          {isAssign && (
+            <div>
+              <label className="block text-xs font-bold text-slate-700 mb-1">Chọn viên chức nhận việc *</label>
+              <select
+                required
+                value={form.staffId}
+                onChange={(e) => setForm({ ...form, staffId: e.target.value })}
+                className="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-xs font-bold text-slate-800 outline-none"
+              >
+                {assignableStaff.map((s) => (
+                  <option key={s.id} value={s.id}>
+                    {s.name} ({s.position} – {s.team})
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
+
+          <div>
+            <label className="block text-xs font-bold text-slate-700 mb-1">Đầu công việc (Nhiệm vụ) *</label>
+            <textarea
+              required
+              rows={2}
+              value={form.title}
+              onChange={(e) => setForm({ ...form, title: e.target.value })}
+              className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs outline-none focus:border-[#0B4F8A]"
+            />
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label className="block text-xs font-bold text-slate-700 mb-1">Số lượng</label>
+              <input
+                type="text"
+                value={form.quantity}
+                onChange={(e) => setForm({ ...form, quantity: e.target.value })}
+                className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs outline-none focus:border-[#0B4F8A]"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-bold text-slate-700 mb-1">Hạn hoàn thành</label>
+              <input
+                type="date"
+                value={form.deadline}
+                onChange={(e) => setForm({ ...form, deadline: e.target.value })}
+                className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs outline-none focus:border-[#0B4F8A]"
+              />
+            </div>
+          </div>
+
+          <div>
+            <label className="block text-xs font-bold text-slate-700 mb-1">Chất lượng</label>
+            <input
+              type="text"
+              value={form.quality}
+              onChange={(e) => setForm({ ...form, quality: e.target.value })}
+              className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs outline-none focus:border-[#0B4F8A]"
+            />
+          </div>
+
+          <div className="flex justify-end gap-2 pt-2">
+            <button
+              type="button"
+              onClick={onClose}
+              className="px-4 py-2 rounded-xl bg-slate-100 text-slate-700 text-xs font-bold"
+            >
+              Hủy
+            </button>
+            <button
+              type="submit"
+              className="px-5 py-2 rounded-xl bg-[#0B4F8A] hover:bg-[#083B69] text-white text-xs font-bold"
+            >
+              {isAssign ? 'Giao việc ngay' : 'Lưu thay đổi'}
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  );
+}
+
+function ProgressModal({ task, onClose, onSave }) {
+  const [progress, setProgress] = useState(task.progress || 0);
+  const [selfScore, setSelfScore] = useState(task.selfScore || 0);
+  const [completionLevel, setCompletionLevel] = useState(task.completionLevel || 'Đang thực hiện');
+  const [managementResult, setManagementResult] = useState(task.managementResult || '');
+  const [evidences, setEvidences] = useState(task.evidences || []);
+  const [linkName, setLinkName] = useState('');
+  const [linkUrl, setLinkUrl] = useState('');
+
+  const handleUploadImg = (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      setEvidences((prev) => [
+        ...prev,
+        { id: `ev-${Date.now()}`, type: 'image', name: file.name, dataUrl: reader.result },
+      ]);
+    };
+    reader.readAsDataURL(file);
+    e.target.value = '';
+  };
+
+  const handleAddLink = () => {
+    if (!linkUrl.trim()) return;
+    const url = linkUrl.trim().startsWith('http') ? linkUrl.trim() : `https://${linkUrl.trim()}`;
+    setEvidences((prev) => [
+      ...prev,
+      { id: `ev-${Date.now()}`, type: 'link', name: linkName.trim() || 'Link minh chứng', url },
+    ]);
+    setLinkName('');
+    setLinkUrl('');
+  };
+
+  return (
+    <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto">
+      <div className="bg-white rounded-2xl max-w-lg w-full shadow-2xl border border-slate-200 overflow-hidden my-auto">
+        <div className="px-6 py-4 bg-[#0B4F8A] text-white flex items-center justify-between">
+          <h3 className="font-bold text-base">Cập nhật Tiến độ &amp; Tự chấm điểm</h3>
+          <button onClick={onClose} className="text-sky-100 hover:text-white"><X className="w-5 h-5" /></button>
+        </div>
+
+        <div className="p-6 space-y-4 max-h-[80vh] overflow-y-auto">
+          <div className="p-3 rounded-xl bg-sky-50 border border-sky-100 text-xs font-bold text-[#0B4F8A]">
+            {task.title}
+          </div>
+
+          <div>
+            <div className="flex justify-between text-xs font-bold mb-1">
+              <span>Tiến độ thực hiện</span>
+              <span className="text-[#0B4F8A]">{progress}%</span>
+            </div>
+            <input
+              type="range"
+              min={0}
+              max={100}
+              step={5}
+              value={progress}
+              onChange={(e) => setProgress(Number(e.target.value))}
+              className="w-full accent-[#0B4F8A]"
+            />
+          </div>
+
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label className="block text-xs font-bold text-slate-700 mb-1">Điểm tự chấm (0–100)</label>
+              <input
+                type="number"
+                min={0}
+                max={100}
+                value={selfScore}
+                onChange={(e) => setSelfScore(Math.min(100, Math.max(0, Number(e.target.value))))}
+                className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-bold outline-none"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-bold text-slate-700 mb-1">Mức độ hoàn thiện</label>
+              <select
+                value={completionLevel}
+                onChange={(e) => setCompletionLevel(e.target.value)}
+                className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-bold outline-none"
+              >
+                {COMPLETION_LEVELS.map((l) => (
+                  <option key={l} value={l}>{l}</option>
+                ))}
+              </select>
+            </div>
+          </div>
+
+          <div>
+            <label className="block text-xs font-bold text-slate-700 mb-1">
+              Mô tả kết quả quản lý thực hiện
+            </label>
+            <textarea
+              rows={2}
+              value={managementResult}
+              onChange={(e) => setManagementResult(e.target.value)}
+              placeholder="Ghi ngắn gọn sản phẩm, kết quả đạt được..."
+              className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs outline-none"
+            />
+          </div>
+
+          {/* Minh chứng */}
+          <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-2.5">
+            <p className="text-xs font-extrabold text-slate-700">Minh chứng đính kèm (Ảnh / Link)</p>
+
+            {evidences.length > 0 && (
+              <div className="space-y-1.5">
+                {evidences.map((ev) => (
+                  <div key={ev.id} className="flex items-center justify-between bg-white px-2.5 py-1.5 rounded-lg border border-slate-200 text-xs">
+                    <span className="truncate font-medium text-slate-700">
+                      {ev.type === 'image' ? '🖼️ ' : '🔗 '} {ev.name || ev.url}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setEvidences((prev) => prev.filter((x) => x.id !== ev.id))}
+                      className="text-rose-500 hover:text-rose-700"
+                    >
+                      <X className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            <label className="w-full py-2 px-3 bg-white hover:bg-sky-50 text-[#0B4F8A] border border-dashed border-sky-300 rounded-xl text-xs font-bold cursor-pointer flex items-center justify-center gap-1.5">
+              <ImageIcon className="w-4 h-4" /> Tải ảnh minh chứng từ máy
+              <input type="file" accept="image/*" className="hidden" onChange={handleUploadImg} />
+            </label>
+
+            <div className="flex gap-2">
+              <input
+                type="text"
+                value={linkName}
+                onChange={(e) => setLinkName(e.target.value)}
+                placeholder="Tên link"
+                className="w-1/3 px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs outline-none bg-white"
+              />
+              <input
+                type="url"
+                value={linkUrl}
+                onChange={(e) => setLinkUrl(e.target.value)}
+                placeholder="Dán đường dẫn Drive/Web..."
+                className="flex-1 px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs outline-none bg-white"
+              />
+              <button
+                type="button"
+                onClick={handleAddLink}
+                className="px-3 py-1.5 bg-[#0B4F8A] text-white rounded-lg text-xs font-bold"
+              >
+                Thêm
+              </button>
+            </div>
+          </div>
+
+          <div className="flex justify-end gap-2 pt-2">
+            <button onClick={onClose} className="px-4 py-2 rounded-xl bg-slate-100 text-slate-700 text-xs font-bold">
+              Hủy
+            </button>
+            <button
+              onClick={() => onSave({ progress, selfScore, completionLevel, managementResult, evidences })}
+              className="px-5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold"
+            >
+              Lưu cập nhật
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function RegConfigModal({ period, config, onClose, onSave }) {
+  const [startDate, setStartDate] = useState(config.startDate || '');
+  const [endDate, setEndDate] = useState(config.endDate || '');
+  const [manualLocked, setManualLocked] = useState(Boolean(config.manualLocked));
+
+  return (
+    <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+      <div className="bg-white rounded-2xl max-w-md w-full shadow-2xl border border-slate-200 overflow-hidden">
+        <div className="px-6 py-4 bg-amber-600 text-white flex items-center justify-between">
+          <h3 className="font-bold text-base">Cấu hình thời gian Đăng ký ({period})</h3>
+          <button onClick={onClose} className="text-amber-100 hover:text-white"><X className="w-5 h-5" /></button>
+        </div>
+
+        <div className="p-6 space-y-4">
+          <div>
+            <label className="block text-xs font-bold text-slate-700 mb-1">Thời gian mở đăng ký</label>
+            <input
+              type="datetime-local"
+              value={startDate}
+              onChange={(e) => setStartDate(e.target.value)}
+              className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-semibold outline-none"
+            />
+          </div>
+
+          <div>
+            <label className="block text-xs font-bold text-slate-700 mb-1">Thời gian đóng (hết hạn đăng ký)</label>
+            <input
+              type="datetime-local"
+              value={endDate}
+              onChange={(e) => setEndDate(e.target.value)}
+              className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-semibold outline-none"
+            />
+          </div>
+
+          <label className="flex items-center justify-between p-3.5 rounded-xl bg-rose-50 border border-rose-200 cursor-pointer">
+            <div>
+              <p className="text-xs font-extrabold text-rose-800">Khóa đăng ký thủ công ngay lập tức</p>
+              <p className="text-[11px] text-rose-600">Bật để khóa ngay bất kể thời hạn phía trên</p>
+            </div>
+            <input
+              type="checkbox"
+              checked={manualLocked}
+              onChange={(e) => setManualLocked(e.target.checked)}
+              className="w-5 h-5 accent-rose-600"
+            />
+          </label>
+
+          <div className="flex justify-end gap-2 pt-2">
+            <button onClick={onClose} className="px-4 py-2 rounded-xl bg-slate-100 text-slate-700 text-xs font-bold">
+              Hủy
+            </button>
+            <button
+              onClick={() => onSave({ startDate, endDate, manualLocked })}
+              className="px-5 py-2 rounded-xl bg-[#0B4F8A] hover:bg-[#083B69] text-white text-xs font-bold"
+            >
+              Lưu cấu hình
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function StaffFormModal({ state, onClose, onSave }) {
+  const isEdit = state.mode === 'EDIT' && state.member;
+  const [name, setName] = useState(isEdit ? state.member.name : '');
+  const [username, setUsername] = useState(isEdit ? state.member.username : '');
+  const [password, setPassword] = useState(isEdit ? state.member.password : '123456');
+  const [group, setGroup] = useState(isEdit ? state.member.group : 'CHUYEN_MON');
+  const [position, setPosition] = useState(isEdit ? state.member.position : 'GVTH');
+  const [team, setTeam] = useState(isEdit ? state.member.team || 'Tổ khối 1' : 'Tổ khối 1');
+  const [phone, setPhone] = useState(isEdit ? state.member.phone || '' : '');
+
+  const handleGroupChange = (newGroup) => {
+    setGroup(newGroup);
+    const firstPos = JOB_GROUPS[newGroup]?.positions[0] || '';
+    setPosition(firstPos);
+  };
+
+  const handleSubmit = (e) => {
+    e.preventDefault();
+    let role = 'STAFF';
+    if (isEdit && (state.member.role === 'SUPER_ADMIN' || state.member.role === 'ADMIN')) {
+      role = state.member.role;
+    } else if (['HT', 'PHT', 'TT', 'TPCM'].includes(position)) {
+      role = 'MANAGER';
+    }
+    onSave({
+      name: name.trim(),
+      username: username.trim().toLowerCase(),
+      password: password.trim() || '123456',
+      group,
+      position,
+      team,
+      phone: phone.trim(),
+      role,
+    });
+  };
+
+  return (
+    <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto">
+      <div className="bg-white rounded-2xl max-w-lg w-full shadow-2xl border border-slate-200 overflow-hidden my-auto">
+        <div className="px-6 py-4 bg-[#0B4F8A] text-white flex items-center justify-between">
+          <h3 className="font-bold text-base">
+            {isEdit ? 'Chỉnh sửa thông tin thành viên' : 'Thêm thành viên mới'}
+          </h3>
+          <button onClick={onClose} className="text-sky-100 hover:text-white"><X className="w-5 h-5" /></button>
+        </div>
+
+        <form onSubmit={handleSubmit} className="p-6 space-y-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label className="block text-xs font-bold text-slate-700 mb-1">Họ và tên *</label>
+              <input
+                type="text"
+                required
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                placeholder="VD: Nguyễn Văn An"
+                className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs outline-none focus:border-[#0B4F8A]"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-bold text-slate-700 mb-1">Số điện thoại</label>
+              <input
+                type="text"
+                value={phone}
+                onChange={(e) => setPhone(e.target.value)}
+                placeholder="09xx xxx xxx"
+                className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs outline-none focus:border-[#0B4F8A]"
+              />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label className="block text-xs font-bold text-slate-700 mb-1">Nhóm vị trí việc làm *</label>
+              <select
+                value={group}
+                onChange={(e) => handleGroupChange(e.target.value)}
+                className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-semibold outline-none"
+              >
+                {Object.values(JOB_GROUPS).map((g) => (
+                  <option key={g.id} value={g.id}>{g.label}</option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label className="block text-xs font-bold text-slate-700 mb-1">Vị trí / Chức danh *</label>
+              <select
+                value={position}
+                onChange={(e) => setPosition(e.target.value)}
+                className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-semibold outline-none"
+              >
+                {(JOB_GROUPS[group]?.positions || []).map((p) => (
+                  <option key={p} value={p}>
+                    {p} – {POSITION_FULL_NAMES[p] || p}
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
+
+          <div>
+            <label className="block text-xs font-bold text-slate-700 mb-1">Tổ chuyên môn / Bộ phận *</label>
+            <select
+              value={team}
+              onChange={(e) => setTeam(e.target.value)}
+              className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-semibold outline-none"
+            >
+              {TEAMS.map((tm) => (
+                <option key={tm} value={tm}>{tm}</option>
+              ))}
+            </select>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label className="block text-xs font-bold text-slate-700 mb-1">Tên đăng nhập *</label>
+              <input
+                type="text"
+                required
+                value={username}
+                onChange={(e) => setUsername(e.target.value)}
+                placeholder="VD: an.gv"
+                className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs outline-none focus:border-[#0B4F8A]"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-bold text-slate-700 mb-1">Mật khẩu *</label>
+              <input
+                type="text"
+                required
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs outline-none focus:border-[#0B4F8A]"
+              />
+            </div>
+          </div>
+
+          <div className="flex justify-end gap-2 pt-2">
+            <button type="button" onClick={onClose} className="px-4 py-2 rounded-xl bg-slate-100 text-slate-700 text-xs font-bold">
+              Hủy
+            </button>
+            <button
+              type="submit"
+              className="px-5 py-2 rounded-xl bg-[#0B4F8A] hover:bg-[#083B69] text-white text-xs font-bold"
+            >
+              {isEdit ? 'Lưu thay đổi' : 'Thêm thành viên'}
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  );
+}
